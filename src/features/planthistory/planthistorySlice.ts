@@ -14,7 +14,7 @@ export interface PlantHistoryState {
 const initialState: PlantHistoryState = {
    plantHistories: [],
    plantHistory: null,
-   loading: true,
+   loading: false,
    error: null
 }
 

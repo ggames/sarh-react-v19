@@ -1,15 +1,67 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { AgentAPI, AgentWithId } from "../../models/agent";
 import axiosWithAuth from "../../api/api.axios";
 import { useMemo } from "react";
 import { Info } from "../../models/info-page";
+import { abortArgs } from "@/utils/requestAbort";
+import { useAppDispatch } from "@/hooks/store";
+import { deleteAgent } from "@/features/agent/agentThunk";
+
+type AgentsResponse = AgentAPI & { totalElements?: number };
+
+export const useAgents = () => {
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["all-agents"],
+    queryFn: async ({ signal }): Promise<AgentsResponse> => {
+      const response = await axiosWithAuth.get<AgentsResponse>(
+        "/agent/all?page=0&size=1000",
+        ...abortArgs(signal)
+      );
+      return response.data;
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+
+  return {
+    agents: data?.content ?? [],
+    totalElements: data?.totalElements ?? 0,
+    isLoading,
+    error,
+    refetch,
+  };
+};
+
+export const useDeleteAgent = () => {
+  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const action = await dispatch(deleteAgent(id));
+      if (!deleteAgent.fulfilled.match(action)) throw action.payload ?? new Error("");
+      return action.payload;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["all-agents"] });
+    },
+  });
+};
 
 // Tipamos explícitamente el shape del argumento que react-query pasa al queryFn
-type FetchAgentsArg = { pageParam?: number };
+type FetchAgentsArg = { pageParam?: number; signal?: AbortSignal };
 
-// fetchAgents recibe { pageParam } tipado y devuelve Promise<AgentAPI>
-const fetchAgents = async ({ pageParam = 0 }: FetchAgentsArg): Promise<AgentAPI> => {
-  const response = await axiosWithAuth.get<AgentAPI>(`/agent/all?page=${pageParam}`);
+const fetchAgents = async ({ pageParam = 0, signal }: FetchAgentsArg): Promise<AgentAPI> => {
+  const response = await axiosWithAuth.get<AgentAPI>(
+    `/agent/all?page=${pageParam}`,
+    ...abortArgs(signal)
+  );
   return response.data;
 };
 

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { RootState } from "../../features"
-//import { usePositionAction } from "../../features/position/usePositionAction";
-import { useAppDispatch, useAppSelector } from "../../hooks/store"
-import { PositionDto } from '../../models/position.d';
+import { useEffect, useState, useMemo } from "react";
+import { RootState } from "../../features";
+import { useAppDispatch, useAppSelector } from "../../hooks/store";
+import { PositionDto } from "../../models/position.d";
 import { Spinner } from "../../components/ui/Spinner";
 import { fetchVacantPositions } from "../../features/position/positionThunk";
+import { Pagination } from "../../components/ui/Pagination";
 
 interface Props {
   getSelectedPositions: (ids: number[]) => void;
@@ -12,23 +12,25 @@ interface Props {
   onResetDone: () => void;
 }
 
-export const TableOfPositions = ({ getSelectedPositions, shouldReset, onResetDone }: Props) => {
-
+export const TableOfPositions = ({
+  getSelectedPositions,
+  shouldReset,
+  onResetDone,
+}: Props) => {
   const dispatch = useAppDispatch();
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [selectedItems, setSelectedItems] = useState<PositionDto[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
-  const { positions, loading } = useAppSelector((state: RootState) => state.positions);
-  // const { fetchVacantPositions } = usePositionAction();
-
-
-
+  const { positions, loading } = useAppSelector(
+    (state: RootState) => state.positions
+  );
 
   useEffect(() => {
-    dispatch(fetchVacantPositions())
-
-  }, []);
+    dispatch(fetchVacantPositions());
+  }, [dispatch]);
 
   useEffect(() => {
     if (shouldReset) {
@@ -36,131 +38,185 @@ export const TableOfPositions = ({ getSelectedPositions, shouldReset, onResetDon
       setSelectedItems([]);
       onResetDone();
     }
-
-    console.log("VACANTE DISPONIBLE " + positions);
   }, [shouldReset, onResetDone]);
 
+  const allVacant = useMemo(
+    () => (Array.isArray(positions) ? positions : []),
+    [positions]
+  );
 
+  const totalPages = Math.ceil(allVacant.length / itemsPerPage) || 1;
+  const paginatedPositions = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return allVacant.slice(start, start + itemsPerPage);
+  }, [allVacant, currentPage, itemsPerPage]);
 
   const handleSelectedItem = (item: PositionDto, isChecked: boolean) => {
-
     setSelectedIds((prev) => {
       if (isChecked) {
         getSelectedPositions([...prev, item.id]);
         return [...prev, item.id];
       } else {
-        return prev.filter((id) => id !== item.id)
+        const next = prev.filter((id) => id !== item.id);
+        getSelectedPositions(next);
+        return next;
       }
-    })
+    });
 
     setSelectedItems((prev) => {
       if (isChecked) {
-
         return [...prev, item];
       } else {
-        return prev.filter((it) => it.id !== item.id)
+        return prev.filter((it) => it.id !== item.id);
       }
-    })
-
-  }
-
+    });
+  };
 
   return (
-    <div className="mt-4 ">
-      <h5 className="p-2 mb-1 text-1xl font-bold  text-gray-400 dark:text-white border border-gray-200 bg-[#cddafd] rounded-t-lg">Cargos Disponibles</h5>
-      <table className="min-w-full table-auto border border-gray-300 rounded-lg shadow">
-        <thead className="bg-gray-100">
-          <tr>
-            <th className="p-3 font-medium text-center">
+    <div className="mt-4 space-y-4">
+      {/* ── Cargos Disponibles ───────────────────────────────────── */}
+      <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+        <div className="p-3 bg-gray-100 border-b border-gray-200">
+          <h5 className="text-sm font-bold text-gray-700">
+            Cargos Vacantes Disponibles
+          </h5>
+        </div>
 
-            </th>
-            <th className="p-3 font-medium text-center">
-              ID Cargo
-            </th>
-            <th className="p-3 font-medium text-center">
-              Nombre Cargo
-            </th>
-            <th className="p-3 font-medium text-center">
-              Estado Cargo
-            </th>
-            <th className="p-3 font-medium text-center">
-              Cantidad Puntos
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading ?
-            (
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 text-left">
+            <thead className="bg-gray-50 border-b border-gray-200 text-left">
               <tr>
-                <td colSpan={6} className="items-center">
-                  <div className="flex justify-center items-center py-4"><Spinner></Spinner></div></td>
+                <th scope="col" className="px-4 py-3 text-left w-12">
+                  <span className="sr-only">Selección</span>
+                </th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  ID Cargo
+                </th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Nombre Cargo
+                </th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Estado
+                </th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Cantidad Puntos
+                </th>
               </tr>
-            )
-            : Array.isArray(positions) && positions.length > 0 ? (positions.map(
-              position => {
-                const isChecked = selectedIds.includes(position.id);
-                return (
+            </thead>
+            <tbody className="divide-y divide-gray-100 bg-white text-left">
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center">
+                    <div className="flex justify-center items-center py-4">
+                      <Spinner />
+                    </div>
+                  </td>
+                </tr>
+              ) : paginatedPositions.length > 0 ? (
+                paginatedPositions.map((position) => {
+                  const isChecked = selectedIds.includes(position.id);
+                  return (
+                    <tr
+                      key={position.id}
+                      className="hover:bg-blue-50/40 transition-colors"
+                    >
+                      <td className="px-4 py-3 text-left">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) =>
+                            handleSelectedItem(position, e.target.checked)
+                          }
+                          className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
+                        />
+                      </td>
+                      <td className="px-6 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">
+                        {position.id}
+                      </td>
+                      <td className="px-6 py-3 text-left text-sm font-medium text-gray-900 break-words max-w-xs">
+                        {position.namePosition}
+                      </td>
+                      <td className="px-6 py-3 text-left whitespace-nowrap">
+                        <span className="px-2 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                          {position.positionStatus}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3 text-left text-sm text-gray-700 whitespace-nowrap">
+                        {Math.floor(
+                          (position.pointsAvailable * position.amountPoint) / 100
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-sm text-gray-400">
+                    No hay cargos vacantes disponibles.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
 
-                  <tr key={position.id}>
-                    <td className="p-3 text-left">
-                      <input type="checkbox"
-                        checked={isChecked}
-                        onChange={(e) => handleSelectedItem(position, e.target.checked)}
+        {allVacant.length > 5 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={allVacant.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+          />
+        )}
+      </div>
 
-                        className="accent-blue-500" />
+      {/* ── Cargos Seleccionados ──────────────────────────────────── */}
+      {selectedItems.length > 0 && (
+        <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+          <div className="p-3 bg-blue-50 border-b border-blue-200">
+            <h5 className="text-sm font-bold text-blue-800">
+              Cargos Seleccionados ({selectedItems.length})
+            </h5>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200 text-left">
+              <thead className="bg-gray-50 border-b border-gray-200 text-left">
+                <tr>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    ID Cargo
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Nombre Cargo
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Cantidad Puntos
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 bg-white text-left">
+                {selectedItems.map((item) => (
+                  <tr key={item.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-3 text-left text-sm font-medium text-gray-600 whitespace-nowrap">
+                      {item.id}
                     </td>
-                    <td className='px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white'>{position.id}</td>
-                    <td className='px-6 py-4 font-medium text-gray-900 dark:text-white break-words max-w-xs'>{position.namePosition}</td>
-                    <td className='px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white'>{position.positionStatus}</td>
-                    <td className='px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white'>{ Math.floor(position.pointsAvailable * position.amountPoint / 100) } </td>
-
+                    <td className="px-6 py-3 text-left text-sm font-medium text-gray-900 whitespace-nowrap">
+                      {item.namePosition}
+                    </td>
+                    <td className="px-6 py-3 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {Math.floor(
+                        (item.pointsAvailable * item.amountPoint) / 100
+                      )}
+                    </td>
                   </tr>
-                )
-              }
-            )) : (
-              <tr>
-                <td colSpan={6} className="text-center p-3">No hay registros</td>
-              </tr>
-            )
-          }
-
-        </tbody>
-      </table>
-      <h5 className="p-2 mb-1 text-1xl font-bold  text-gray-400 dark:text-white border border-gray-200 bg-[#cddafd] rounded-t-lg">Cargos disponibles Seleccionados</h5>
-
-      <table className="min-w-full table-auto border border-gray-300 rounded-lg shadow">
-        <thead className="bg-gray-100">
-          <tr>
-
-            <th className="p-3 font-medium text-left">
-              ID Cargo
-            </th>
-            <th className="p-3 font-medium text-left">
-              Nombre Cargo
-            </th>
-            <th className="p-3 font-medium text-left">
-              Cantidad Puntos
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {!shouldReset && selectedItems.length > 0 && selectedItems.map((item) => (
-            <tr key={item.id}>
-              <td className='px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white'>{item.id}</td>
-              <td className='px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white'>{item.namePosition}</td>
-              <td className='px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white'>{Math.floor(item.pointsAvailable * item.amountPoint / 100)}</td>
-            </tr>
-          ))}
-          {shouldReset && selectedItems.length === 0 && (
-            <tr>
-              <td colSpan={3} className="text-center py-4">No hay ítems seleccionados.</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-
-
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
-  )
-}
-
+  );
+};

@@ -3,6 +3,7 @@ import { RootState } from "../../features";
 import { useAppDispatch, useAppSelector } from "../../hooks/store";
 import { validatePassword } from "../../utilities/passwordValidator";
 import { changePasswordThunk } from "../../features/user";
+import { Button } from "../../components/ui/Button";
 
 
 interface ChangePasswordForm {
@@ -144,13 +145,13 @@ export const RestartPassword = () => {
                     </div>
                 )}
 
-                <button
+                <Button
                     type="submit"
                     disabled={loading}
                     className="w-full rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
                 >
                     {loading ? "Procesando..." : "Cambiar contraseña"}
-                </button>
+                </Button>
             </form>
         </div>
     );

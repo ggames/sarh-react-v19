@@ -26,6 +26,8 @@ import { TableOfPositions } from "./TableOfPositions";
 import { OriginPositions } from "./OriginPositions";
 import { fetchPoints } from "../../features/point/pointThunk";
 import { fetchTransformations } from "../../features/transformation/transformationThunk";
+import { toast } from "react-toastify";
+import Button from '@/components/ui/Button';
 
 type PositionFields = {
   id?: number;
@@ -74,7 +76,6 @@ export const Position = ({ mode }: { mode: "create" | "edit" }) => {
   }, [id, mode, dispatch]);
 
   useEffect(() => {
-    console.log("EDICION CARGO ", position);
     if (mode === "edit" && position) {
       setValue("id", position.id);
       setValue("point", position?.point?.id);
@@ -91,7 +92,6 @@ export const Position = ({ mode }: { mode: "create" | "edit" }) => {
   const handleChangeSelect = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const { value } = event.target;
     const pointSelect = points.find((p) => Number(p.id) === Number(value));
-    console.log("Valor de Puntos " + pointSelect?.amountPoint);
     setValue(
       "pointsAvailable",
       pointSelect?.amountPoint ? pointSelect.amountPoint : 0
@@ -112,8 +112,6 @@ export const Position = ({ mode }: { mode: "create" | "edit" }) => {
         | "SUPRIMIDO"],
       resolutionTransformation: Number(data.resolutionTransformation),
     };
-    console.log("POSITION REQUEST: ", positionRequest);
-    console.log("ORIGEN DE CARGO ", originPositionIds);
 
     if (mode === "create") {
       swal
@@ -126,28 +124,49 @@ export const Position = ({ mode }: { mode: "create" | "edit" }) => {
         })
         .then(async (result) => {
           if (result.isConfirmed) {
-            dispatch(addPosition(positionRequest)).then(() =>
-              navigate("/cargos/all")
-            );
+            try {
+              await dispatch(addPosition(positionRequest)).unwrap();
+              toast.success("Cargo creado con éxito");
+              navigate(-1);
+            } catch (err) {
+              if (err instanceof Error) toast.error(err.message);
+              else toast.error("Error al crear el cargo");
+            }
           }
         });
     } else {
-      dispatch(
-        updatePosition({
-          positionId: Number(id),
-          position_request: positionRequest,
-        })
-   
-      );
-      navigate("/cargos/all");
+      (async () => {
+        try {
+          await dispatch(
+            updatePosition({
+              positionId: Number(id),
+              position_request: positionRequest,
+            })
+          ).unwrap();
+          toast.success("Cargo actualizado con éxito");
+          navigate(-1);
+        } catch (err) {
+          if (err instanceof Error) toast.error(err.message);
+          else toast.error("Error al actualizar el cargo");
+        }
+      })();
     }
   };
 
   return (
     <div>
-      <h5 className="p-2 mb-1 text-1xl font-bold text-gray-400 dark:text-white border border-gray-200 bg-[#cddafd] rounded-t-lg">
-        {mode === "create" ? "Nuevo Cargo" : "Editar Cargo"}
-      </h5>
+      <div className="flex justify-between items-center p-2 mb-1 border border-gray-200 bg-[#cddafd] rounded-t-lg">
+        <h5 className="text-1xl font-bold text-gray-700 dark:text-white">
+          {mode === "create" ? "Nuevo Cargo" : "Editar Cargo"}
+        </h5>
+        <Button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-500 hover:bg-gray-600 text-white text-sm font-medium rounded-lg cursor-pointer transition-colors shadow-sm"
+        >
+          ← Volver
+        </Button>
+      </div>
       <div className="p-6 space-y-6">
         <form onSubmit={handleSubmit(onSubmit)}>
           <div className="grid grid-cols-2 gap-3">
@@ -240,13 +259,20 @@ export const Position = ({ mode }: { mode: "create" | "edit" }) => {
              
           )}
 
-          <div className="mt-10 flex justify-center">
-            <button
+          <div className="mt-10 flex justify-center gap-4">
+            <Button
               type="submit"
-              className="rounded-md bg-indigo-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow hover:bg-indigo-500"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm px-5 py-2.5 rounded-lg cursor-pointer transition-colors shadow-sm"
             >
               {mode === "create" ? "Guardar" : "Actualizar"}
-            </button>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="bg-gray-500 hover:bg-gray-600 text-white font-medium text-sm px-5 py-2.5 rounded-lg cursor-pointer transition-colors shadow-sm"
+            >
+              Volver
+            </Button>
           </div>
         </form>
       </div>

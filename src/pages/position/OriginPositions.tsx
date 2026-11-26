@@ -1,117 +1,120 @@
-import { useEffect } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { RootState } from "../../features";
-// import { usePositionAction } from "../../features/position/usePositionAction";
-import { useAppDispatch, useAppSelector } from "../../hooks/store"
-
+import { useAppDispatch, useAppSelector } from "../../hooks/store";
 import { fetchOriginPositions } from "../../features/position/positionThunk";
-
-
+import { Spinner } from "../../components/ui/Spinner";
+import { Pagination } from "../../components/ui/Pagination";
 
 export const OriginPositions = ({ originId }: { originId: number }) => {
+  const dispatch = useAppDispatch();
+  const { originPositions, loading } = useAppSelector(
+    (state: RootState) => state.positions
+  );
 
-    const dispatch = useAppDispatch();
-    const { originPositions } = useAppSelector((state: RootState) => state.positions);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
-    const loading = useAppSelector((state: RootState) => state.positions.loading);
+  useEffect(() => {
+    if (originId) {
+      dispatch(fetchOriginPositions({ originId }));
+    }
+  }, [dispatch, originId]);
 
-    // const { fetchPositions } = usePositionAction();
+  const allOrigin = useMemo(
+    () => (Array.isArray(originPositions) ? originPositions : []),
+    [originPositions]
+  );
 
-    useEffect(() => {
-      
-        if (originId) {
-             
-            dispatch(fetchOriginPositions({ originId }));
+  const totalPages = Math.ceil(allOrigin.length / itemsPerPage) || 1;
+  const paginatedOrigin = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return allOrigin.slice(start, start + itemsPerPage);
+  }, [allOrigin, currentPage, itemsPerPage]);
 
-            
-        }
+  return (
+    <div className="mt-6 space-y-3">
+      <div>
+        <h5 className="text-sm font-bold text-gray-700">
+          Cargos de Origen
+        </h5>
+        <p className="text-xs text-gray-500">
+          Cargos anteriores asociados a esta transformación
+        </p>
+      </div>
 
-    }, [dispatch, originId])
-
-    useEffect(() => {
-        console.log("CARGOS DE ORIGEN EN COMPONENTE ", originPositions);
-    }, [originPositions]);   
-
-    return (
-        <div className="container max-w-5xl mt-5">
-
-            <div className="left-0 top-0">
-                <h2 className="text-4xl font-semibold tracking-tight text-balance text-gray-400 sm:text-xl">Cargos de Origen</h2>
-
-            </div>
-          
-            <div className="w-full mt-4">
-                <table className="w-full divide-y divide-gray-200">
-                    <thead className="bg-[#d5d8d3]">
-
-                        <tr>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Id
-                            </th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Departamento - Cargo
-                            </th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Estado Cargo
-                            </th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Ptos Disp
-                            </th>
-
-
-                        </tr>
-
-                    </thead>
-                    <tbody >
-                        {loading ? (<tr>
-                            <td colSpan={4} className="text-center py-4 text-gray-500">
-                                Cargando cargos ...
-                            </td>
-                        </tr>) : Array.isArray(originPositions) && originPositions.length > 0 ? (
-                            originPositions.map((position) => (
-                                <tr key={position.id} className="bg-white even:bg-gray-50 hover:bg-gray-100">
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <div className="flex items-center">
-
-                                            <div className="ml-4">
-                                                <div className="text-sm font-medium text-gray-900">
-                                                    {position.id}
-                                                </div>
-
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <div className="text-sm text-gray-500">
-                                            {position.nameUnit}
-                                        </div>
-                                        <div className="text-sm text-gray-900">{position.namePosition}</div>
-
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                                            {position.positionStatus}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                        {position.pointsAvailable}
-                                    </td>
-
-
-                                </tr>)))
-                            : (<tr>
-                                <td colSpan={4} className="text-center py-4 text-gray-500">
-                                    No hay cargos de origen.
-                                </td>
-                            </tr>)
-
-                        }
-
-                    </tbody>
-                </table>
-
-            </div>
-
+      <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 text-left">
+            <thead className="bg-gray-100 border-b border-gray-200 text-left">
+              <tr>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  ID
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Departamento / Cargo
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Estado Cargo
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Puntos Disponibles
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 bg-white text-left">
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center">
+                    <div className="flex justify-center items-center py-4">
+                      <Spinner />
+                    </div>
+                  </td>
+                </tr>
+              ) : paginatedOrigin.length > 0 ? (
+                paginatedOrigin.map((position) => (
+                  <tr
+                    key={position.id}
+                    className="hover:bg-blue-50/40 transition-colors"
+                  >
+                    <td className="px-6 py-4 text-left text-sm font-medium text-gray-600 whitespace-nowrap">
+                      {position.id}
+                    </td>
+                    <td className="px-6 py-4 text-left text-sm whitespace-nowrap">
+                      <div className="text-xs text-gray-500">{position.nameUnit}</div>
+                      <div className="font-medium text-gray-900">{position.namePosition}</div>
+                    </td>
+                    <td className="px-6 py-4 text-left whitespace-nowrap">
+                      <span className="px-2.5 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                        {position.positionStatus}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {position.pointsAvailable}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center text-sm text-gray-400">
+                    No hay cargos de origen vinculados.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
 
-    )
-}
+        {allOrigin.length > 5 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={allOrigin.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={setItemsPerPage}
+          />
+        )}
+      </div>
+    </div>
+  );
+};

@@ -1,109 +1,61 @@
-import './index.css'
-import { Route, Routes } from 'react-router-dom'
+import React from 'react';
+import "./index.css";
+import { lazy, Suspense } from "react";
+import { Route, Routes } from 'react-router-dom';
 
-import Layout from './components/Layout'
-import { RequireAuth } from './components/RequireAuth'
-import { Roles } from './constants/Roles'
-import { Unauthorized } from './components/Unauthorized'
-import { Login } from './pages/Login/Login'
+import Layout from "./components/Layout";
+import { RequireAuth } from "./components/RequireAuth";
+import { ToastContainer } from "react-toastify";
+import { routes } from "./routes/routeConfig";
+import { Spinner } from "./components/ui/Spinner";
 
-import { PlantPositionCreate } from './pages/plant/PlantPositionCreate'
-import { StaffingPlans } from './pages/plant/StaffingPlans'
-import { PlantPositionUpdate } from './pages/plant/PlantPositionUpdate'
-import { ListOfAgents2 } from './pages/agent/ListOfAgents2'
+const Login = lazy(() =>
+  import("./pages/Login/Login").then((m) => ({ default: m.Login }))
+);
+const Unauthorized = lazy(() =>
+  import("./components/Unauthorized").then((m) => ({ default: m.Unauthorized }))
+);
+const PageNotFound = lazy(() =>
+  import("./components/PageNotFound").then((m) => ({ default: m.PageNotFound }))
+);
 
-import { ToastContainer } from 'react-toastify'
-import Transformation from './pages/transformation/Transformation'
-import { PageNotFound } from './components/PageNotFound'
-import { OrganizationalUnitFC } from './pages/organizational-unit/OrganizationalUnit'
-
-import { PlantReport } from './pages/plant-report/plant-report'
-import { Position } from './pages/position/Position'
-import { ListPositions } from './pages/position/ListPositions'
-import Agent from './pages/agent/Agent'
-import { TableOrganizationalUnit } from './pages/organizational-unit/TableOrganizationalUnit'
-import { TableSubOrganizational } from './pages/organizational-subunit/TableSubOrganizational'
-import { OrganizationalSubunit } from './pages/organizational-subunit/OrganizationalSubunit'
-import { Point } from './pages/point/Point'
-import { ListOfUsers } from './pages/user/ListOfUsers'
-import { ListOfTransformations } from './pages/transformation/ListOfTransformations'
-import { ResetPassword } from './pages/reset-password/Reset-Password'
-import { RestartPassword } from './pages/Login/RestartPassword'
-import { RegisterForm } from './pages/user/RegisterForm'
-import { Home } from './components/Home'
+const PageFallback = () => (
+  <div className="flex justify-center items-center py-20 min-h-[300px]">
+    <Spinner />
+  </div>
+);
 
 function App() {
   return (
     <>
-      <Routes>
-        {/* RUTAS PÚBLICAS */}
-        <Route path="/login" element={<Login />} />
-        <Route path="unauthorized" element={<Unauthorized />} />
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          {/* Rutas generadas dinámicamente */}
+          {routes.map((route) => {
+            const Component = route.element;
+            let element = <Component />;
+            if (route.layout) {
+              element = <Layout>{element}</Layout>;
+            }
+            if (route.allowedRoles) {
+              element = (
+                <RequireAuth allowedRoles={route.allowedRoles}>
+                  {element}
+                </RequireAuth>
+              );
+            }
+            return <Route key={route.path} path={route.path} element={element} />;
+          })}
+          <Route path="/login" element={<Login />} />
+          <Route path="unauthorized" element={<Unauthorized />} />
 
-
-
-        {/* --- GRUPO 1: VISTAS ACCESIBLES POR SÓLO CONSULTA, ADMIN Y USER --- */}
-        <Route element={<RequireAuth allowedRoles={[Roles.ROLE_ONLY_CONSULT, Roles.ROLE_ADMIN, Roles.ROLE_USER]} />}>
-          <Route element={<Layout />}>
-            <Route index element={<Home />} />
-            <Route path="materias" element={<TableSubOrganizational />} />
-            <Route path="departamento" element={<TableOrganizationalUnit />} />
-            <Route path="cargos/all" element={<ListPositions />} />
-            <Route path="agentes/all" element={<ListOfAgents2 />} />
-            <Route path="plantas" element={<StaffingPlans />} />
-            <Route path="transformaciones" element={<ListOfTransformations />} />
-            <Route path="reporte-plantas" element={<PlantReport />} />
-          </Route>
-        </Route>
-
-        {/* --- GRUPO 2: VISTAS EXCLUSIVAS PARA ADMIN Y USER ( Escritura común / Home ) --- */}
-        <Route element={<RequireAuth allowedRoles={[Roles.ROLE_ADMIN, Roles.ROLE_USER]} />}>
-          <Route element={<Layout />}>
-            <Route index element={<Home />} />
-            <Route path='change' element={<RestartPassword />} />
-          </Route>
-        </Route>
-
-        {/* --- GRUPO 3: VISTAS EXCLUSIVAS PARA SÓLO CONSULTA Y ADMIN --- */}
-        <Route element={<RequireAuth allowedRoles={[Roles.ROLE_ONLY_CONSULT, Roles.ROLE_ADMIN]} />}>
-          <Route element={<Layout />}>
-            <Route path="puntos" element={<Point />} />
-            <Route path="usuarios" element={<ListOfUsers />} />
-          </Route>
-        </Route>
-
-        {/* --- GRUPO 4: VISTAS EXCLUSIVAS DE ADMINISTRADOR (Gestión de cuentas) --- */}
-        <Route element={<RequireAuth allowedRoles={[Roles.ROLE_ADMIN]} />}>
-          <Route element={<Layout />}>
-            <Route path='resetpassword' element={<ResetPassword />} />
-            <Route path="register/create" element={<RegisterForm mode='create' />} />
-            <Route path="register/edit/:id" element={<RegisterForm mode='edit' />} />
-          </Route>
-        </Route>
-
-        {/* --- GRUPO 5: VISTAS EXCLUSIVAS DE USUARIO OPERADOR (Formularios de creación/edición) --- */}
-        <Route element={<RequireAuth allowedRoles={[Roles.ROLE_USER]} />}>
-          <Route element={<Layout />}>
-            <Route path="agente/create" element={<Agent mode="create" />} />
-            <Route path="agente/edit/:id" element={<Agent mode="edit" />} />
-            <Route path="transformacion" element={<Transformation />} />
-            {/*     <Route path="plantas" element={<StaffingPlans />} /> */}
-            <Route path="planta/edit/:id" element={<PlantPositionUpdate />} />
-            <Route path="planta/create" element={<PlantPositionCreate />} />
-            <Route path="cargo/edit/:id" element={<Position mode={"edit"} />} />
-            <Route path="cargo/create" element={<Position mode={"create"} />} />
-            <Route path="departamento/edit/:id" element={<OrganizationalUnitFC mode={"edit"} />} />
-            <Route path="departamento/create" element={<OrganizationalUnitFC mode={"create"} />} />
-            <Route path="materia/create" element={<OrganizationalSubunit mode={"create"} />} />
-            <Route path="materia/edit/:id" element={<OrganizationalSubunit mode={"edit"} />} />
-            <Route path="*" element={<PageNotFound />} />
-          </Route>
-        </Route>
-
-      </Routes>
+/* Legacy route groups removed – routes are now generated from routeConfig.ts */
+          <Route path="*" element={<PageNotFound />} />
+        </Routes>
+      </Suspense>
       <ToastContainer position="top-right" autoClose={3000} />
     </>
-  )
+  );
 }
 
-export default App
+export default React.memo(App);

@@ -7,6 +7,7 @@ import { PlantOfPositionDto }
 from "../../models/plant-position";
 import { PlantStatus } from "../../constants/PlantStatus";
 import { CharacterPlant } from "../../constants/CharacterPlant";
+import { abortConfig } from "@/utils/requestAbort";
 
  
 const statusMap: Record<string, PlantStatus> = {
@@ -32,15 +33,14 @@ const mapPlantDtoToModel = (dto: PlantOfPositionDto): PlantOfPositionDto=> ({
  export const searchPlantReport = createAsyncThunk<PlantOfPositionDto[], 
  PlantFilter,
 { rejectValue: string }>
-("plantReport/searchPlantReport", async (filter, { rejectWithValue }) => {
+("plantReport/searchPlantReport", async (filter, { rejectWithValue, signal }) => {
   try {
     const { data } = await axiosWithAuth.get<PlantOfPositionDto[]>(
       "/plant/search/",
-      { params: filter }
+      { params: filter, ...abortConfig(signal) }
     );
     const mappedData = data.map(mapPlantDtoToModel);
 
-    console.log("Mapped Data:", mappedData); // Verifica el mapeo
     return mappedData;
     //
     //return data;

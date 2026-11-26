@@ -1,6 +1,22 @@
-import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { setToken, clearTokens } from "../../api/api.axios";
-import { changePasswordThunk, loginUser, resetPasswordThunk } from "./authThunk";
+import { createSlice } from "@reduxjs/toolkit";
+import { bootstrapAuth, changePasswordThunk, loginUser, resetPasswordThunk } from "./authThunk";
+import {
+  credentialsUpdated,
+  loginSuccess,
+  logout,
+  resetPasswordChanged,
+  updateAccessToken,
+  updateUserData,
+} from "./authActions";
+
+export {
+  credentialsUpdated,
+  loginSuccess,
+  logout,
+  resetPasswordChanged,
+  updateAccessToken,
+  updateUserData,
+} from "./authActions";
 
 interface AuthState {
   user: string | null;
@@ -15,65 +31,77 @@ interface AuthState {
 }
 
 const initialState: AuthState = {
-  // Se corrigieron las llaves para que coincidan con lo que se guarda en el login
-  user: localStorage.getItem("user") || null,
-  roles: JSON.parse(localStorage.getItem("roles") || "[]"),
-  accessToken: localStorage.getItem("accessToken") || null,
-  refreshToken: localStorage.getItem("refreshToken") || null,
-  isAuthenticated: !!localStorage.getItem("accessToken"),
-  loading: false,
+  user: null,
+  roles: [],
+  accessToken: null,
+  refreshToken: null,
+  isAuthenticated: false,
+  loading: true,
   message: "",
   passwordChanged: false,
-  error: null
+  error: null,
 };
 
 const authSlice = createSlice({
   name: "auth",
   initialState,
-  reducers: {
-    loginSuccess(state, action: PayloadAction<{ accessToken: string; refreshToken: string; user: string; roles: string[] }>) {
-      const { accessToken, refreshToken, user, roles } = action.payload;
+  reducers: {},
+  extraReducers: (builder) => {
+    builder.addCase(loginSuccess, (state, action) => {
+      const { accessToken, user, roles } = action.payload;
       state.accessToken = accessToken;
-      state.refreshToken = refreshToken;
+      state.refreshToken = null;
       state.isAuthenticated = true;
       state.user = user;
       state.roles = roles ?? [];
-
-      localStorage.setItem("accessToken", accessToken);
-      localStorage.setItem("refreshToken", refreshToken);
-      localStorage.setItem("user", user);
-      localStorage.setItem("roles", JSON.stringify(roles ?? []));
-      
-      setToken(accessToken, refreshToken, user, roles);
-    },
-    logout(state) {
+    });
+    builder.addCase(logout, (state) => {
       state.accessToken = null;
       state.refreshToken = null;
       state.isAuthenticated = false;
       state.user = null;
       state.roles = [];
       state.error = null;
-
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      localStorage.removeItem("user");
-      localStorage.removeItem("roles");
-      
-      clearTokens();
-    },
-    updateAccessToken(state, action: PayloadAction<string>) {
+      state.message = "";
+      state.passwordChanged = false;
+    });
+    builder.addCase(credentialsUpdated, (state, action) => {
+      state.accessToken = action.payload.accessToken;
+      if (action.payload.user) state.user = action.payload.user;
+      if (action.payload.roles) state.roles = action.payload.roles;
+      state.isAuthenticated = true;
+    });
+    builder.addCase(resetPasswordChanged, (state) => {
+      state.passwordChanged = false;
+      state.message = "";
+      state.error = null;
+    });
+    builder.addCase(updateAccessToken, (state, action) => {
       state.accessToken = action.payload;
-      localStorage.setItem("accessToken", action.payload);
-    },
-    updateUserData(state, action: PayloadAction<{ user: string; roles: string[] }>) {
+    });
+    builder.addCase(updateUserData, (state, action) => {
       state.user = action.payload.user;
       state.roles = action.payload.roles;
+    });
+    builder.addCase(bootstrapAuth.pending, (state) => {
+      state.loading = true;
+    });
+    builder.addCase(bootstrapAuth.fulfilled, (state, action) => {
+      state.loading = false;
+      state.accessToken = action.payload.accessToken;
+      if (action.payload.user) state.user = action.payload.user;
+      if (action.payload.roles) state.roles = action.payload.roles;
+      state.isAuthenticated = true;
+    });
+    builder.addCase(bootstrapAuth.rejected, (state) => {
+      state.loading = false;
+      state.isAuthenticated = false;
+      state.accessToken = null;
+      state.refreshToken = null;
+      state.user = null;
+      state.roles = [];
+    });
 
-      localStorage.setItem("user", action.payload.user);
-      localStorage.setItem("roles", JSON.stringify(action.payload.roles));
-    }
-  },
-  extraReducers: (builder) => {
     // --- Login User ---
     builder.addCase(loginUser.pending, (state) => {
       state.loading = true;
@@ -82,19 +110,10 @@ const authSlice = createSlice({
     builder.addCase(loginUser.fulfilled, (state, action) => {
       state.loading = false;
       state.isAuthenticated = true;
-      // Mapeamos username de la API a nuestro estado 'user'
-      state.user = action.payload.username; 
+      state.user = action.payload.username;
       state.roles = action.payload.roles ?? [];
       state.accessToken = action.payload.accessToken;
-      state.refreshToken = action.payload.refreshToken;
-
-      // Guardar en almacenamiento local
-     // localStorage.setItem("accessToken", action.payload.accessToken);
-     // localStorage.setItem("refreshToken", action.payload.refreshToken);
-     // localStorage.setItem("user", action.payload.username);
-    //  localStorage.setItem("roles", JSON.stringify(action.payload.roles ?? []));
-      
-      setToken(action.payload.accessToken, action.payload.refreshToken, action.payload.username, action.payload.roles);
+      state.refreshToken = null;
     });
     builder.addCase(loginUser.rejected, (state, action) => {
       state.loading = false;
@@ -126,11 +145,9 @@ const authSlice = createSlice({
     });
     builder.addCase(changePasswordThunk.rejected, (state, action) => {
       state.loading = false;
-      // Se corrigió action.error por action.payload para obtener el string enviado por el Thunk
-      state.error = action.payload as string; 
+      state.error = action.payload as string;
     });
-  }
+  },
 });
 
-export const { loginSuccess, logout, updateAccessToken, updateUserData } = authSlice.actions;
 export default authSlice.reducer;

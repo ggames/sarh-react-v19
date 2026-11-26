@@ -1,3 +1,6 @@
+import React from 'react';
+import type { ReactNode } from 'react';
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 
 
@@ -8,14 +11,14 @@ import Sidebar from "./Sidebar/Sidebar";
 
 
 
-const Layout = () => {
+const Layout = ({ children }: { children?: ReactNode }) => {
 
   return (
-    <div className="flex min-h-screen">
+    <ErrorBoundary><div className="flex min-h-screen">
       <Sidebar />
       <div className="w-full max-w-1200">
         <Header />
-        <Main />
+        <Main>{children}</Main>
       </div>
 
 
@@ -25,7 +28,7 @@ const Layout = () => {
 
 
 
-  );
+  )</ErrorBoundary>);
 }
 
-export default Layout;
+export default React.memo(Layout);

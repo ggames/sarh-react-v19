@@ -3,8 +3,7 @@ import {
   OrganizationalUnitDto,
   OrganizationalUnitWithId,
 } from "../../models/organizationalUnit.d";
-import { fetchOrganizationalUnit , addOrganizationalUnit, fetchOrganizationalUnitDto, fetchOrganizationalById } from '../organization/organizationalThunk';
-
+import { fetchOrganizationalUnit, addOrganizationalUnit, fetchOrganizationalUnitDto, fetchOrganizationalById, updateOrganizationaUnit, deleteOrganizationalUnit } from '../organization/organizationalThunk';
 
 interface OrganizationalState {
   organizationals: OrganizationalUnitWithId[];
@@ -26,10 +25,7 @@ const organizationalSlice = createSlice({
   name: "organizational",
   initialState,
 
-  reducers: {
-   
-
-  },
+  reducers: {},
   extraReducers: (builder) => {
      builder.addCase(fetchOrganizationalById.pending, (state) => {
         state.loading = true;
@@ -41,7 +37,7 @@ const organizationalSlice = createSlice({
      })
      .addCase(fetchOrganizationalById.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.error as string;
+        state.error = (action.payload as string) || action.error.message || "Error al buscar departamento";
      });
 
     builder.addCase( fetchOrganizationalUnit.pending, (state) => {
@@ -52,7 +48,7 @@ const organizationalSlice = createSlice({
        state.organizationals = action.payload;
     })
     .addCase(fetchOrganizationalUnit.rejected, (state, action) => {
-       state.error = action.error as string;
+       state.error = (action.payload as string) || action.error.message || "Error al cargar departamentos";
        state.loading = false; 
     })
     .addCase(fetchOrganizationalUnitDto.pending, (state) => {
@@ -63,7 +59,7 @@ const organizationalSlice = createSlice({
        state.organizationalsDto = action.payload;
     })
     .addCase(fetchOrganizationalUnitDto.rejected, (state, action) => {
-       state.error = action.error as string;
+       state.error = (action.payload as string) || action.error.message || "Error al cargar departamentos DTO";
        state.loading = false; 
     })    
     .addCase(addOrganizationalUnit.pending, (state) => {
@@ -76,8 +72,40 @@ const organizationalSlice = createSlice({
     })
     .addCase(addOrganizationalUnit.rejected, (state, action)=> {
        state.loading = false;
-       state.error = action.error as string;
+       state.error = (action.payload as string) || action.error.message || "Error al crear departamento";
     })
+    .addCase(updateOrganizationaUnit.pending, (state) => {
+       state.loading = true;
+       state.error = null;
+    })
+    .addCase(updateOrganizationaUnit.fulfilled, (state, action) => {
+       state.loading = false;
+       state.organizational = action.payload;
+       const index = state.organizationals.findIndex(org => org.id === action.payload.id);
+       if (index !== -1) {
+         state.organizationals[index] = action.payload;
+       }
+    })
+    .addCase(updateOrganizationaUnit.rejected, (state, action) => {
+       state.loading = false;
+       state.error = (action.payload as string) || action.error.message || "Error al actualizar departamento";
+    })
+    .addCase(deleteOrganizationalUnit.pending, (state) => {
+       state.loading = true;
+       state.error = null;
+    })
+    .addCase(deleteOrganizationalUnit.fulfilled, (state, action: PayloadAction<number>) => {
+       state.loading = false;
+       state.organizationals = state.organizationals.filter(org => org.id !== action.payload);
+       state.organizationalsDto = state.organizationalsDto.filter(org => org.id !== action.payload);
+       if (state.organizational && state.organizational.id === action.payload) {
+         state.organizational = null;
+       }
+    })
+    .addCase(deleteOrganizationalUnit.rejected, (state, action) => {
+       state.loading = false;
+       state.error = (action.payload as string) || action.error.message || "Error al eliminar departamento";
+    });
   }
 });
 

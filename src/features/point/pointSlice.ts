@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { PointWithId } from "../../models/point";
-import { createPoint, fetchPointById, fetchPoints,updatePointByPercentage } from "./pointThunk";
+import { createPoint, fetchPointById, fetchPoints, updatePoint, updatePointByPercentage, deletePoint } from "./pointThunk";
 // import { fetchStart, fetchSuccess } from "../position/positionSlice";
 
 interface PointState {
@@ -88,13 +88,43 @@ const pointSlice = createSlice({
         builder.addCase( updatePointByPercentage.rejected, (state, action) => {
             state.loading = false;
             state.error = action.payload || "Error updating point";
-        }); 
-      
-      
+        });
+        builder.addCase( updatePoint.pending, (state) => {
+            state.loading = true;
+            state.error = null;
+        });
+        builder.addCase( updatePoint.fulfilled, (state, action: PayloadAction<{ id: number; amountPoint: number }>) => {
+            state.loading = false;
+            const index = state.points.findIndex(p => p.id === action.payload.id);
+            if (index !== -1) {
+                state.points[index] = {
+                    ...state.points[index],
+                    amountPoint: action.payload.amountPoint
+                };
+                state.point = state.points[index];
+            }
+        });
+        builder.addCase( updatePoint.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload || "Error updating point";
+        });
+        builder.addCase(deletePoint.pending, (state) => {
+            state.loading = true;
+            state.error = null;
+        });
+        builder.addCase(deletePoint.fulfilled, (state, action: PayloadAction<number>) => {
+            state.loading = false;
+            state.points = state.points.filter((p) => p.id !== action.payload);
+            if (state.point && state.point.id === action.payload) {
+                state.point = null;
+            }
+        });
+        builder.addCase(deletePoint.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload || "Error deleting point";
+        });
+    }
+});
 
-    }          
-})
-
-
-
+export const { fetchStart, fetchSuccess, setPoint, setPoints } = pointSlice.actions;
 export default pointSlice.reducer;

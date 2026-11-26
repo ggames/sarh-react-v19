@@ -1,6 +1,9 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
+import { stringifyError } from "@/utils/errorMessage";
 import axiosWithAuth from "../api/api.axios";
-import { toast } from "react-toastify";
+
+export const logoutUser = () => axiosWithAuth.post('/auth/logout');
+import { notifyError, notifySuccess } from "@/features/notifications/notificationActions";
 import { UserUpdate, UserWithId } from "../models/user";
 import { AxiosError } from "axios";
 
@@ -12,7 +15,7 @@ export const updateRegisterUser = createAsyncThunk<
     { rejectValue: string }
 >(
     "user/updateRegisterUser",
-    async ({ userId, updateUser, file }, { rejectWithValue }) => {
+    async ({ userId, updateUser, file }, { dispatch, rejectWithValue }) => {
         try {
             const formData = new FormData();
 
@@ -32,7 +35,7 @@ export const updateRegisterUser = createAsyncThunk<
                 formData
             );
 
-            toast.success("El usuario se actualizó con éxito");
+            dispatch(notifySuccess("El usuario se actualizó con éxito"));
             return data;
 
         } catch (error) {
@@ -41,21 +44,21 @@ export const updateRegisterUser = createAsyncThunk<
 
                 if ((status === 400 || status === 422) && error.response?.data) {
                     const validationErrors = error.response.data as Record<string, string>;
-                    Object.values(validationErrors).forEach(msg => toast.error(msg));
+                    Object.values(validationErrors).forEach(msg => dispatch(notifyError(msg)));
                     return rejectWithValue("Errores de validación");
                 }
 
                 if (status === 403) {
-                    toast.error("No tiene permisos para realizar esta acción");
+                    dispatch(notifyError("No tiene permisos para realizar esta acción"));
                     return rejectWithValue("Acceso denegado");
                 }
                 if (status === 409) {
-                    toast.error("El usuario ya se encuentra registrado");
+                    dispatch(notifyError("El usuario ya se encuentra registrado"));
                     return rejectWithValue("conflicto");
                 }
             }
 
-            toast.error("Error inesperado al actualizar el usuario");
+            dispatch(notifyError("Error inesperado al actualizar el usuario"));
             return rejectWithValue("Error inesperado");
         }
     }
@@ -63,18 +66,18 @@ export const updateRegisterUser = createAsyncThunk<
 
 
 export const registerUser = createAsyncThunk("user/registerUser",
-    async (formData: FormData, { rejectWithValue }) => {
+    async (formData: FormData, { dispatch, rejectWithValue }) => {
         try {
 
             const response = await axiosWithAuth.post("user/create", formData, {
                 headers: { 'Content-Type': "multipart/form-data" }
             });
-            toast.success("El usuario se registro con exito");
+            dispatch(notifySuccess("El usuario se registro con exito"));
             return response.data;
         } catch (error) {
 
 
-            return rejectWithValue(String(error));
+            return rejectWithValue(stringifyError(error));
 
         }
     }
@@ -92,7 +95,7 @@ export const updateUserProfilePicture = createAsyncThunk<
     { rejectValue: string }
 >(
     "user/updateProfilePicture",
-    async ({ userId, file }, { rejectWithValue }) => {
+    async ({ userId, file }, { dispatch, rejectWithValue }) => {
         try {
             const formData = new FormData();
             formData.append("file", file);
@@ -107,11 +110,11 @@ export const updateUserProfilePicture = createAsyncThunk<
                 }
             );
 
-            toast.success("Foto de perfil actualizada");
+            dispatch(notifySuccess("Foto de perfil actualizada"));
             return data;
         } catch (error) {
             if (error instanceof AxiosError && error.response) {
-                toast.error("Error al actualizar la imagen");
+                dispatch(notifyError("Error al actualizar la imagen"));
                 return rejectWithValue("No se pudo actualizar la imagen");
             }
 

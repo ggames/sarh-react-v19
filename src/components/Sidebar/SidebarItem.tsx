@@ -20,7 +20,7 @@ interface ISubItem {
 
 const SidebarItem = ({ item }: { item: ISidebarItem }) => {
 
-  const { name, icon: Icon, items, path } = item;
+  const { name, icon: Icon, items } = item;
   const [expanded, setExpanded] = useState(false);
 
   if (item.items) {
@@ -39,7 +39,7 @@ const SidebarItem = ({ item }: { item: ISidebarItem }) => {
           expanded && items && items.length > 0 && (
             <div className="flex flex-col py-2 gap-3 font-light mb-10">
               {items.map((item) => (
-                <SidebarItem key={path} item={item} />
+                <SidebarItem key={item.path} item={item} />
               ))
 
               }
@@ -84,7 +84,7 @@ const SidebarItem = ({ item }: { item: ISidebarItem }) => {
         expanded && items && items.length > 0 && (
           <div className="flex flex-col space-y-1 ml-10">
             { items.map((item) =>(
-              <SubMenuItem key={path} item={item}  />
+              <SubMenuItem key={item.path} item={item}  />
             )) 
 
             }

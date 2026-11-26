@@ -1,26 +1,17 @@
-import { useEffect } from "react";
-// import { FaChevronDown } from "react-icons/fa";
+import { useMemo } from "react";
 
 type Props = React.SelectHTMLAttributes<HTMLSelectElement>;
 
-
-const years: string[] = [];
-
-
 export const SelectYears = ({ className, ...props }: Props) => {
-
-
-    const loadYears = () => {
+    const years = useMemo(() => {
+        const currentYear = new Date().getFullYear();
         const startYear = 1900;
-        const endYear = new Date().getFullYear();
-        for (let i = endYear; i > startYear; i--) {
-            years.push(i.toString());
+        const result: string[] = [];
+        for (let y = currentYear; y >= startYear; y--) {
+            result.push(y.toString());
         }
-    }
-
-    useEffect(() => {
-        loadYears();
-    }, [])
+        return result;
+    }, []);
 
     return (
         <div className={`flex items-center rounded-md bg-white outline-1 -outline-offset-1 outline-gray-300 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-indigo-600 ${className}`}>

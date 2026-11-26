@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import Button from '@/components/ui/Button';
 
 export const Unauthorized = () => {
 
@@ -12,7 +13,7 @@ export const Unauthorized = () => {
          <br />
          <p>you do not have access to the requested page.</p>
          <div className="flexGrow">
-            <button onClick={goBack}>Go back</button>
+            <Button onClick={goBack}>Go back</Button>
          </div>
      </section>
     )

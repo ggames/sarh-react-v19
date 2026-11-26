@@ -1,138 +1,213 @@
-
-import { useEffect } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { RootState } from "../../features";
 import { useAppDispatch, useAppSelector } from "../../hooks/store";
-import { fetchTransformations } from "../../features/transformation/transformationThunk";
+import { fetchTransformations, deleteTransformation } from "../../features/transformation/transformationThunk";
 import { Link } from "react-router-dom";
 import { FaPlus } from "react-icons/fa";
-import { Spinner } from "../../components/ui/Spinner";
+import { AsyncView } from "@/components/ui/AsyncView";
+import { fromLegacyAsync } from "@/types/AsyncState";
 import { LuTrash2 } from "react-icons/lu";
+import { Pagination } from "../../components/ui/Pagination";
+import Swal from "sweetalert2";
+import Button from '@/components/ui/Button';
 
 export const ListOfTransformations = () => {
-
   const dispatch = useAppDispatch();
+  const { transformations, loading, error } = useAppSelector(
+    (state: RootState) => state.transformations
+  );
+  const listState = fromLegacyAsync(transformations, loading, error);
 
-  const { transformations, loading } = useAppSelector((state: RootState) => state.transformations);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  const handleDelete = async (id: number) => {
+    const result = await Swal.fire({
+      title: "¿Está seguro?",
+      text: "¿Está seguro de que desea eliminar esta transformación?",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#6b7280",
+      confirmButtonText: "Sí, eliminar",
+      cancelButtonText: "Cancelar",
+    });
+
+    if (result.isConfirmed) {
+      await dispatch(deleteTransformation(id));
+    }
+  };
 
   useEffect(() => {
     dispatch(fetchTransformations());
-  }, [])
+  }, [dispatch]);
+
+  const allTransformations = useMemo(
+    () => (Array.isArray(transformations) ? transformations : []),
+    [transformations]
+  );
+
+  const filteredTransformations = useMemo(() => {
+    if (!searchQuery.trim()) return allTransformations;
+    const q = searchQuery.toLowerCase();
+    return allTransformations.filter(
+      (t) =>
+        t.resolutionNumber?.toLowerCase().includes(q) ||
+        t.reason?.toLowerCase().includes(q) ||
+        t.date?.toLowerCase().includes(q) ||
+        String(t.id).includes(q)
+    );
+  }, [allTransformations, searchQuery]);
+
+  const totalPages = Math.ceil(filteredTransformations.length / itemsPerPage) || 1;
+  const paginatedTransformations = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredTransformations.slice(start, start + itemsPerPage);
+  }, [filteredTransformations, currentPage, itemsPerPage]);
 
   return (
-    <div>
-      <div className="container max-w-6xl mx-auto px-4 py-6">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-semibold text-gray-700">
-            Información de Transformación
+    <div className="container max-w-6xl mx-auto px-4 py-6">
+      {/* ── Header ─────────────────────────────────────────────────── */}
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">
+            Transformaciones de Cargos
           </h2>
-
-          <Link
-            to={"/transformacion"}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 py-3 px-6 font-dm text-base font-medium text-white shadow-xl shadow-green-400/75 transition-transform duration-200 ease-in-out hover:scale-[1.02]"
-          >
-            Agregar <FaPlus />
-          </Link>
+          <p className="text-sm text-gray-500 mt-1">
+            Historial de resoluciones y motivos de transformación
+          </p>
         </div>
 
-        <div
-          id="scrollableDiv"
-          className="w-full h-[75vh] overflow-y-auto border border-gray-200 rounded-lg shadow-sm"
+        <Link
+          to="/transformacion"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-lg shadow-sm hover:shadow transition-all duration-150 cursor-pointer"
         >
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-[#d5d8d3]">
+          <FaPlus className="w-3.5 h-3.5" />
+          <span>Nueva Transformación</span>
+        </Link>
+      </div>
+
+      {/* ── Barra de búsqueda ───────────────────────────────────────── */}
+      <div className="mb-4 flex items-center gap-2">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setCurrentPage(1);
+          }}
+          placeholder="Buscar por resolución, motivo, fecha o ID…"
+          className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-white"
+        />
+        {searchQuery && (
+          <Button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setCurrentPage(1);
+            }}
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-500 hover:bg-gray-100 transition cursor-pointer"
+            title="Limpiar búsqueda"
+          >
+            ✕
+          </Button>
+        )}
+      </div>
+
+      {searchQuery.length >= 1 && (
+        <p className="mb-3 text-xs text-gray-500 text-left">
+          {filteredTransformations.length === 0
+            ? "Sin resultados para la búsqueda."
+            : `Mostrando ${filteredTransformations.length} resultado${
+                filteredTransformations.length !== 1 ? "s" : ""
+              }.`}
+        </p>
+      )}
+
+      <AsyncView state={listState}>
+        {() => (
+      <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 text-left">
+            <thead className="bg-gray-100 border-b border-gray-200 text-left">
               <tr>
-                <th
-                  scope="col"
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider"
-                >
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   ID
                 </th>
-               
-                <th
-                  scope="col"
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-winder"
-                >
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Resolución
                 </th>
-                <th
-                  scope="col"
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider"
-                >
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Fecha Resolución
                 </th>
-                <th
-                  scope="col"
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider"
-                >
-                  Descripción
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Motivo / Descripción
                 </th>
-                <th
-                  scope="col"
-                  className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider"
-                >
+                <th scope="col" className="px-6 py-3.5 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Acciones
                 </th>
               </tr>
             </thead>
 
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="items-center">
-                    <Spinner></Spinner>
-                  </td>
-                </tr>
-              ) : Array.isArray(transformations) &&
-                transformations.length > 0 ? (
-                transformations.map((transformation) => (
-                  <tr key={transformation.id}>
-                    <td className="px-6 py-2 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-500">
-                            {transformation.id}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-2 whitespace-nowrap">
-                      <div className="text-sm text-gray-500">
-                        { transformation.resolutionNumber}
-                      </div>
-                    </td>
-                    <td className="px-6 py-3 whitespace-nowrap">
-                      <div className="text-sm text-gray-500">
-                        {transformation.date} 
-                      </div>
-                    </td>
-                    <td className="px-6 py-3 whitespace-nowrap">
-                      <div className="text-sm text-gray-500">
-                        {transformation.reason} 
-                      </div>
+            <tbody className="divide-y divide-gray-100 bg-white text-left">
+              {paginatedTransformations.length > 0 ? (
+                paginatedTransformations.map((transformation) => (
+                  <tr key={transformation.id} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="px-6 py-4 text-left text-sm font-medium text-gray-600 whitespace-nowrap">
+                      {transformation.id}
                     </td>
 
-                    <td
-                      className="p-6 py-4 font-medium text-gray-900 
-                    dark:text-white break-words max-w-xs"
-                    >
-                      <div className="flex justify-center gap-3 text-gray-600">
-                     
-                        <Link to={"#"}>
-                          <LuTrash2 size={20} />
-                        </Link>
+                    <td className="px-6 py-4 text-left text-sm font-medium text-gray-900 whitespace-nowrap">
+                      {transformation.resolutionNumber}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {transformation.date || "-"}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 max-w-md truncate">
+                      {transformation.reason || "-"}
+                    </td>
+
+                    <td className="px-6 py-4 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center justify-center gap-2 text-gray-600">
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(transformation.id)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors cursor-pointer"
+                          title="Eliminar transformación"
+                        >
+                          <LuTrash2 size={18} />
+                        </button>
                       </div>
                     </td>
                   </tr>
                 ))
               ) : (
-                <></>
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-sm text-gray-400">
+                    {searchQuery.length >= 1
+                      ? "No se encontraron transformaciones con ese criterio."
+                      : "No hay transformaciones registradas."}
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filteredTransformations.length}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          onItemsPerPageChange={setItemsPerPage}
+        />
       </div>
+        )}
+      </AsyncView>
     </div>
   );
-}
-
-
+};

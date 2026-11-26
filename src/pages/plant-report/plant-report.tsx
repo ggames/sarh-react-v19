@@ -1,133 +1,243 @@
-
 import { useAppDispatch, useAppSelector } from "../../hooks/store";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { searchPlantReport } from "../../features/plant-report/plantReportThunk";
 import { PlantFilter } from "../../models/plantFilter";
 import { Input } from "../../components/ui/Input";
+import { Button } from "../../components/ui/Button";
 import { RootState } from "../../features";
 import { fetchPoints } from "../../features/point/pointThunk";
 import { Select } from "../../components/ui/Select";
-import { Button } from "../../components/ui/Button";
 import { downloadExcel } from "./download-excel";
 import { FaFileExcel } from "react-icons/fa";
-//import { loadPending, loadSuccess } from "../../features/plant-report/plantReportSlice";
+import { Spinner } from "../../components/ui/Spinner";
+import { Pagination } from "../../components/ui/Pagination";
 
 export const PlantReport = () => {
+  const filter: PlantFilter = {
+    subject: "",
+    department: "",
+    teacher: "",
+    namePosition: "",
+  };
 
-    const filter: PlantFilter = {
-        subject: "",
-        department: "",
-        teacher: "",
-        namePosition: ""
-    }
+  const [search, setSearch] = useState(filter);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
-    const [search, setSearch] = useState(filter);
+  const dispatch = useAppDispatch();
+  const { data, loading, error } = useAppSelector(
+    (state) => state.plantReport
+  );
+  const { points } = useAppSelector((state: RootState) => state.points);
 
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setSearch((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+    setCurrentPage(1);
+  };
 
-    const dispatch = useAppDispatch();
-    const { data, loading, error } = useAppSelector(
-        (state) => state.plantReport
-    );
-    const { points } = useAppSelector((state:RootState) => state.points);
+  const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setSearch((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+    setCurrentPage(1);
+  };
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const { name, value } = e.target;
-        console.log("Nombre CAMPO ", name);
-        setSearch((prev) => ({
-            ...prev,
-            [name]: value,
-        }));
-    }
+  useEffect(() => {
+    dispatch(fetchPoints());
+  }, [dispatch]);
 
-    const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-        const { name, value} = e.target;
-        setSearch((prev) => ({
-            ...prev,
-            [name]: value,
-        }))
-    }
+  // Dispara la búsqueda automáticamente con debounce
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      dispatch(searchPlantReport(search));
+    }, 500);
 
-    useEffect(() => {
-       dispatch(fetchPoints());
-    }, [dispatch])
+    return () => clearTimeout(handler);
+  }, [search, dispatch]);
 
+  const allData = useMemo(() => (Array.isArray(data) ? data : []), [data]);
 
-    useEffect(() => {
-        const handler = setTimeout(() => {
-            dispatch(searchPlantReport(search));
-        }, 500); // espera 500ms después de la última tecla
+  const totalPages = Math.ceil(allData.length / itemsPerPage) || 1;
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return allData.slice(start, start + itemsPerPage);
+  }, [allData, currentPage, itemsPerPage]);
 
-        return () => clearTimeout(handler); // limpia el timeout si se escribe de nuevo
-    }, [search, dispatch]);
+  const onSubmit = async () => {
+    await downloadExcel(search);
+  };
 
-    const onSubmit = async () => {
-        await downloadExcel(search);
-    }
-
-
-    if (loading) return <p>Cargando...</p>;
-    if (error) return <p className="text-red-500">{error}</p>;
-
-
-
-    // Dispara la búsqueda automáticamente con debounce
-
-    return (
-        <div className="container mx-auto p-4">
-
-            <h2 className="font-bold text-lg mb-2">Informe de Planta</h2>
-            <Button onClick={ () => onSubmit()}  className="inline-flex items-center mb-3 justify-center gap-2 rounded-xl bg-green-600 py-3 px-6 font-dm text-base font-medium text-white shadow-xl shadow-green-400/75 transition-transform duration-200 ease-in-out hover:scale-[1.02]" > Descargar Excel <FaFileExcel/></Button>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                <Input name="teacher" value={search.teacher} placeholder="Agente" onChange={handleInputChange} />
-                <Input name="subject" value={search.subject} placeholder="Materia" onChange={handleInputChange} />
-
-                <Input name="department" value={search.department} placeholder="Departamento" onChange={handleInputChange} />
-                <Select name="namePosition" value={search.namePosition} onChange={handleSelectChange}>
-                    <option value="">Tipo Cargo</option>
-                    {points.map(point => (
-                        <option key={point.id} value={point.namePosition}>{point.namePosition}</option>
-                    ))}
-                </Select>
-
-            </div><div className="w-full mt-2">
-                <table className="w-full divide-y divide-gray-200">
-                    <thead className="bg-[#d5d8d3]">
-                        <tr>
-                            <th colSpan={1} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Id</th>
-                            <th colSpan={1} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Agente</th>
-                            <th colSpan={1} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Materia</th>
-                            <th colSpan={1} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cargo</th>
-                            <th colSpan={1} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado Cargo</th>
-                            <th colSpan={1} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Situación Revista</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading ? (<tr></tr>) : Array.isArray(data) && data.length > 0 ? (
-                            data.map((plant) => (
-                                <tr key={plant.id} className="bg-white even:bg-gray-50">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{plant.id}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{plant.lastname}, {plant.firstname}</td>
-
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{plant.nameSubUnit}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{plant.namePosition}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{plant.characterplantID}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{plant.currentStatusID}</td>
-                                </tr>
-                            ))
-                        ) : (
-                            <tr>
-                                <td colSpan={7} className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
-                                    No se encontraron resultados
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-
-                </table>
-
-            </div>
-          
+  return (
+    <div className="container max-w-6xl mx-auto px-4 py-6">
+      {/* ── Header ─────────────────────────────────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">
+            Informe de Planta
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Búsqueda combinada, consulta detallada y exportación a Excel
+          </p>
         </div>
-    );
-};
 
+        <Button
+          type="button"
+          onClick={onSubmit}
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm rounded-lg shadow-sm hover:shadow transition-all duration-150 cursor-pointer self-start sm:self-auto"
+        >
+          <FaFileExcel className="w-4 h-4" />
+          <span>Descargar Excel</span>
+        </Button>
+      </div>
+
+      {/* ── Filtros ─────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-200">
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1 text-left">
+            Agente
+          </label>
+          <Input
+            name="teacher"
+            value={search.teacher}
+            placeholder="Apellido o nombre…"
+            onChange={handleInputChange}
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1 text-left">
+            Materia
+          </label>
+          <Input
+            name="subject"
+            value={search.subject}
+            placeholder="Nombre de materia…"
+            onChange={handleInputChange}
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1 text-left">
+            Departamento
+          </label>
+          <Input
+            name="department"
+            value={search.department}
+            placeholder="Nombre departamento…"
+            onChange={handleInputChange}
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1 text-left">
+            Tipo de Cargo
+          </label>
+          <Select
+            name="namePosition"
+            value={search.namePosition}
+            onChange={handleSelectChange}
+          >
+            <option value="">Todos los cargos</option>
+            {points.map((point) => (
+              <option key={point.id} value={point.namePosition}>
+                {point.namePosition}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+
+      {error && <p className="text-sm text-red-500 mb-4">{error}</p>}
+
+      {/* ── Tabla con formato uniforme y paginación ────────────────── */}
+      <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 text-left">
+            <thead className="bg-gray-100 border-b border-gray-200 text-left">
+              <tr>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  ID
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Agente
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Materia
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Cargo
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Estado
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Carácter
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-gray-100 bg-white text-left">
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center">
+                    <div className="flex justify-center items-center py-4">
+                      <Spinner />
+                    </div>
+                  </td>
+                </tr>
+              ) : paginatedData.length > 0 ? (
+                paginatedData.map((plant) => (
+                  <tr key={plant.id} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="px-6 py-4 text-left text-sm font-medium text-gray-600 whitespace-nowrap">
+                      {plant.id}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm font-medium text-gray-900 whitespace-nowrap">
+                      {plant.lastname}, {plant.firstname}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {plant.nameSubUnit}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {plant.namePosition}
+                    </td>
+
+                    <td className="px-6 py-4 text-left whitespace-nowrap">
+                      <span className="px-2.5 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                        {plant.currentStatusID}
+                      </span>
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {plant.characterplantID}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-sm text-gray-400">
+                    No se encontraron resultados
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={allData.length}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          onItemsPerPageChange={setItemsPerPage}
+        />
+      </div>
+    </div>
+  );
+};

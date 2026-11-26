@@ -10,6 +10,7 @@ import { PiPasswordFill } from "react-icons/pi"
 import { useAppDispatch } from "../../hooks/store"
 import { resetPasswordThunk } from "../../features/user"
 import { toast } from "react-toastify"
+import { useNavigate } from "react-router-dom"
 
 export const ResetPassword = () => {
 
@@ -18,6 +19,7 @@ export const ResetPassword = () => {
         user: UserWithId | null;
     }
 
+    const navigate = useNavigate();
     const dispatch = useAppDispatch();
     // const { users } = useAppSelector((state: RootState) => state.users);
 
@@ -38,10 +40,12 @@ export const ResetPassword = () => {
         }
 
         try {
-            await dispatch(resetPasswordThunk(Number(user.id)));       
+            await dispatch(resetPasswordThunk(Number(user.id))).unwrap();
+            toast.success("Contraseña reestablecida y correo enviado");
+            navigate(-1);
         } catch (error) {
-            
-            console.log(error);
+            if (error instanceof Error) toast.error(error.message);
+            else toast.error("Error al reestablecer la contraseña");
         }
 
         
@@ -50,9 +54,18 @@ export const ResetPassword = () => {
 
     return (
         <div>
-            <h5 className="p-2 mb-1 text-1xl font-bold text-gray-400 dark:text-white border border-gray-200 bg-[#cddafd] rounded-t-lg">
-                Reestablecer Contraseña de Usuario
-            </h5>
+            <div className="flex justify-between items-center p-2 mb-1 border border-gray-200 bg-[#cddafd] rounded-t-lg">
+                <h5 className="text-1xl font-bold text-gray-700 dark:text-white">
+                    Reestablecer Contraseña de Usuario
+                </h5>
+                <Button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-500 hover:bg-gray-600 text-white text-sm font-medium rounded-lg cursor-pointer transition-colors shadow-sm"
+                >
+                    ← Volver
+                </Button>
+            </div>
 
             <div className="p-6 space-y-6">
                 <form onSubmit={handleSubmit(resetPasswordSubmit)}>
@@ -81,12 +94,21 @@ export const ResetPassword = () => {
 
                     </div>
 
-                    <Button
-                        type="submit"
-                        className="text-white bg-cyan-600 hover:bg-cyan-700 focus:ring-4 focus:ring-cyan-200 font-medium rounded-lg inline-flex text-sm px-5 py-2.5 items-center gap-2"
-                    >
-                        Reestablecer Contraseña <PiPasswordFill /> y Enviar Correo <FaEnvelope />
-                    </Button>
+                    <div className="flex items-center gap-3 mt-6">
+                        <Button
+                            type="submit"
+                            className="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:ring-blue-200 font-medium rounded-lg inline-flex text-sm px-5 py-2.5 items-center gap-2 cursor-pointer shadow-sm transition-colors"
+                        >
+                            Reestablecer Contraseña <PiPasswordFill /> y Enviar Correo <FaEnvelope />
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => navigate(-1)}
+                            className="text-white bg-gray-500 hover:bg-gray-600 focus:ring-4 focus:ring-gray-200 font-medium rounded-lg inline-flex text-sm px-5 py-2.5 items-center gap-2 cursor-pointer shadow-sm transition-colors"
+                        >
+                            Volver
+                        </Button>
+                    </div>
                 </form>
 
             </div>

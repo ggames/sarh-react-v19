@@ -13,7 +13,6 @@ export default function UserAutocomplete({ onSelect }: Props) {
         if (!query || query.trim().length == 0) return [];
 
         const res = await axiosWithAuth.get(`user/search/${encodeURIComponent(query)}`, { signal });
-        console.log("USUARIOS ", res.data);
         return res.data;
     }
     return (

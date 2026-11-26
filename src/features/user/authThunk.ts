@@ -1,78 +1,105 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
-import axios, { AxiosError } from "axios";
-import axiosWithAuth from "../../api/api.axios";
-import { toast } from "react-toastify";
+import { publicClient, normalizeApiError, refreshAccessToken } from "@/api/api.axios";
+import { queryClient } from "@/api/queryClient";
+import { logoutUser } from "@/services/userService";
+import { logout as logoutAction } from "./authActions";
+import { notifyError, notifySuccess } from "../notifications/notificationActions";
+import { abortArgs, isRequestAborted } from "@/utils/requestAbort";
 
-interface changePasswordPayload {
+interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
 }
 
 interface LoginResponse {
   accessToken: string;
-  refreshToken: string;
   username: string;
   roles: string[];
+  user?: string;
+  refreshToken?: string;
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL;
-
-export const loginUser = createAsyncThunk<LoginResponse, { username: string; password: string }, { rejectValue: string }>(
-  "auth/loginUser",
-  async (credentials, { rejectWithValue }) => {
+export const bootstrapAuth = createAsyncThunk(
+  "auth/bootstrap",
+  async (_, thunkAPI) => {
     try {
-      const response = await axios.post<LoginResponse>(`${BASE_URL}/auth/log-in`, credentials);
-      console.log("USUARIO LOGIN " + response.data.username);
+      return await refreshAccessToken();
+    } catch (error) {
+      const { message } = normalizeApiError(error);
+      return thunkAPI.rejectWithValue(message);
+    }
+  }
+);
+
+export const loginUser = createAsyncThunk(
+  "auth/login",
+  async (credentials: { username: string; password: string }, { dispatch, rejectWithValue, signal }) => {
+    try {
+      const response = await publicClient.post<LoginResponse>(
+        "/auth/log-in",
+        credentials,
+        ...abortArgs(signal)
+      );
       return response.data;
     } catch (error) {
-      if (error instanceof AxiosError) {
-        return rejectWithValue(
-          error.response?.data?.message || "Error al iniciar sesión"
-        );
-      }
-      return rejectWithValue("Error inesperado al iniciar sesión");
+      const { message } = normalizeApiError(error);
+      if (isRequestAborted(error, signal)) return rejectWithValue(message);
+      dispatch(notifyError(message));
+      return rejectWithValue(message);
     }
   }
 );
 
-export const changePasswordThunk = createAsyncThunk<{ message: string }, changePasswordPayload, { rejectValue: string }>(
-  "auth/ChangePass", 
-  async (changePass, { rejectWithValue }) => {
+export const changePasswordThunk = createAsyncThunk(
+  "auth/changePassword",
+  async (changePass: ChangePasswordPayload, { rejectWithValue, signal }) => {
     try {
-      const result = await axiosWithAuth.post<{ message: string }>("/auth/change", changePass);
+      const result = await publicClient.post<{ message: string }>(
+        "/auth/change",
+        changePass,
+        ...abortArgs(signal)
+      );
       return result.data;
     } catch (error) {
-      if (error instanceof AxiosError) {
-        return rejectWithValue(error.response?.data?.message || "Error al cambiar la contraseña");
-      }
-      return rejectWithValue("Error al cambiar la contraseña");
+      const { message } = normalizeApiError(error);
+      if (isRequestAborted(error, signal)) return rejectWithValue(message);
+      return rejectWithValue(message);
     }
   }
 );
 
-export const resetPasswordThunk = createAsyncThunk<any, number, { rejectValue: string }>(
-  "auth/ResetPassword", 
-  async (id, { rejectWithValue }) => {
+export const resetPasswordThunk = createAsyncThunk(
+  "auth/resetPassword",
+  async (id: number, { dispatch, rejectWithValue, signal }) => {
     try {
-      const res = await axiosWithAuth.post(`/api/admin/user/${id}/reset-password`);
-      toast.success("Se ha restablecido la contraseña provisoria y enviado el correo electrónico.");
+      const res = await publicClient.post(
+        `/api/admin/user/${id}/reset-password`,
+        undefined,
+        ...abortArgs(signal)
+      );
+      dispatch(
+        notifySuccess(
+          "Se ha restablecido la contraseña provisoria y enviado el correo electrónico."
+        )
+      );
       return res.data;
     } catch (error) {
-      if (error instanceof AxiosError) {
-        const validationErrors = error.response?.data;
-        
-        if (validationErrors && typeof validationErrors === 'object') {
-          Object.values(validationErrors).forEach((msg: any) => toast.error(String(msg)));
-          return rejectWithValue(JSON.stringify(validationErrors));
-        }
-        
-        const errorMsg = error.response?.data?.message || "Error en el servidor";
-        toast.error(errorMsg);
-        return rejectWithValue(errorMsg);
-      }
-
-      toast.error("Error inesperado al restablecer la contraseña");
-      return rejectWithValue('Error inesperado');
+      const { message } = normalizeApiError(error);
+      if (isRequestAborted(error, signal)) return rejectWithValue(message);
+      dispatch(notifyError(message));
+      return rejectWithValue(message);
     }
   }
 );
+
+export const logoutSession = createAsyncThunk("auth/logoutSession", async (_, { dispatch }) => {
+  try {
+    await logoutUser();
+  } catch {
+    return;
+  } finally {
+    dispatch(logoutAction());
+    queryClient.clear();
+    window.dispatchEvent(new CustomEvent("auth:logout"));
+  }
+});

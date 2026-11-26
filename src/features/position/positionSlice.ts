@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { PositionDto,  PositionWithId } from "../../models/position";
-import { addPosition, fetchPositionById, fetchPositions, fetchVacantPositions, fetchAvailablePositions, updatePosition, fetchOriginPositions } from "./positionThunk";
+import { addPosition, fetchPositionById, fetchPositions, fetchVacantPositions, fetchAvailablePositions, updatePosition, fetchOriginPositions, deletePosition } from "./positionThunk";
 import { StatusOfPosition } from "../../constants/StatusOfPosition";
 
 
@@ -109,35 +109,48 @@ export const positionSlice = createSlice({
         state.loading = false;
         state.error = action.payload as string;
       });
-      builder.addCase( updatePosition.pending, (state)=> {
+      builder.addCase(updatePosition.pending, (state) => {
         state.loading = true;
         state.error = null;
       });
-      builder.addCase(updatePosition.fulfilled, (state, action: PayloadAction<PositionWithId>)=>{
+      builder.addCase(updatePosition.fulfilled, (state, action: PayloadAction<PositionWithId>) => {
         state.loading = false;
+        state.position = action.payload;
         const index = state.positions.findIndex(pos => pos.id === action.payload.id);
-        if(index !== -1){
-          const { id , organizationalUnit: organizational, pointsAvailable } = action.payload;
-
-            const  nameUnit  = organizational?.nameUnit ;
-            const updatedPosition: PositionDto = {
-            id: id,
-            namePosition: '',
-            nameUnit: nameUnit,
-            positionStatus: StatusOfPosition.ACTIVO, // Enum value
-            amountPoint: 0,
-            pointsAvailable: pointsAvailable,
-            resolutionNumber: '',
-            discountedQuantity: 0
-            }
-          state.positions[index] = updatedPosition; 
+        if (index !== -1) {
+          state.positions[index] = {
+            ...state.positions[index],
+            nameUnit: action.payload.organizationalUnit?.nameUnit ?? state.positions[index].nameUnit,
+            pointsAvailable: action.payload.pointsAvailable ?? state.positions[index].pointsAvailable,
+            positionStatus: (action.payload.positionStatus as unknown as StatusOfPosition) ?? state.positions[index].positionStatus,
+            namePosition: action.payload.point?.namePosition ?? state.positions[index].namePosition,
+            amountPoint: action.payload.point?.amountPoint ?? state.positions[index].amountPoint,
+          };
+          if (state.positionDto && state.positionDto.id === action.payload.id) {
+            state.positionDto = state.positions[index];
+          }
         }
-        if(state.positionDto && state.positionDto.id === action.payload.id){
-          state.positionDto = state.positions[index];
-        }
-
       });
-      builder.addCase(updatePosition.rejected, (state, action)=>{
+      builder.addCase(updatePosition.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      });
+      builder.addCase(deletePosition.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      });
+      builder.addCase(deletePosition.fulfilled, (state, action: PayloadAction<number>) => {
+        state.loading = false;
+        state.positions = state.positions.filter((p) => p.id !== action.payload);
+        state.originPositions = state.originPositions.filter((p) => p.id !== action.payload);
+        if (state.position && state.position.id === action.payload) {
+          state.position = null;
+        }
+        if (state.positionDto && state.positionDto.id === action.payload) {
+          state.positionDto = null;
+        }
+      });
+      builder.addCase(deletePosition.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
       });

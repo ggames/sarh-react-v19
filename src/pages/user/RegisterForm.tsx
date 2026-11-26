@@ -8,8 +8,10 @@ import { ChangeEvent, useEffect, useState } from "react";
 import { RootState } from "../../features";
 import { fetchAllRole } from "../../features/role/roleThunk";
 import { toast } from "react-toastify";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { fetchUserById } from "../../features/user/userThunk";
+import Button from '@/components/ui/Button';
+import { registerSchema } from "../../domain/auth/register";
 
 
 //import { UserRequest, UserWithId } from "../../models/user";
@@ -31,6 +33,7 @@ export const RegisterForm = ({ mode }: { mode: "create" | "edit" }) => {
   const API_BASE_URL = import.meta.env.VITE_API_URL;
 
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
   const { register, handleSubmit, setValue, reset } = useForm<RegisterFormInputs>();
 
@@ -43,7 +46,7 @@ export const RegisterForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   useEffect(() => {
     dispatch(fetchAllRole());
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     if (mode === "edit" && id) {
@@ -64,7 +67,6 @@ useEffect(() => {
 
  
 
-  console.log("EL ROL ACTIVO ES", user.roles);
 }, [mode, user, setValue]);
 
   const handleChangeSelect = (event: ChangeEvent<HTMLSelectElement>) => {
@@ -72,18 +74,11 @@ useEffect(() => {
       event.target.selectedOptions,
       (option) => option.value
     );
-    console.log("VALOR DE ROL " + values);
     // setRol(values);
     setSelectedRol(values);
   };
 
   const onSubmit = async (data: RegisterFormInputs) => {
-    if (mode === "create" && data.password !== data.confirmPassword) {
-      toast.error("Las contraseñas no coinciden");
-
-      return;
-    }
-
     const rolesToSend = selectedRol.map((id) => {
       const rolData = roles.find((rol) => rol.id === Number(id));
       return {
@@ -91,6 +86,21 @@ useEffect(() => {
         roleEnum: rolData?.roleEnum ?? "",
       };
     });
+
+    if (mode === "create") {
+      const parsed = registerSchema.safeParse({
+        username: data.username,
+        email: data.email,
+        password: data.password,
+        confirmPassword: data.confirmPassword,
+        roles: rolesToSend.map((role) => role.roleEnum),
+      });
+
+      if (!parsed.success) {
+        toast.error(parsed.error.issues[0]?.message ?? "Datos inválidos");
+        return;
+      }
+    }
 
     if (mode === "edit" && id) {
 
@@ -106,14 +116,19 @@ useEffect(() => {
 
       try {
         await dispatch(updateRegisterUser({ userId: Number(id), updateUser: updateUser, file: data.photo[0]})).unwrap();
-
+        toast.success("Usuario actualizado con éxito");
+        navigate(-1);
       } catch (error) {
 
         if (typeof error === "string") {
           toast.error(error);
+        } else if (error instanceof Error) {
+          toast.error(error.message);
+        } else {
+          toast.error("Error al actualizar el usuario");
         }
       }
-        return;
+      return;
     }
 
     const createUser = {
@@ -124,7 +139,6 @@ useEffect(() => {
       roles: rolesToSend, // o el rol que corresponda
     };
 
-    console.log("NUEVO USUARIO " + JSON.stringify(createUser));
     const formData = new FormData();
 
     formData.append(
@@ -139,10 +153,13 @@ useEffect(() => {
 
 
     try {
-      dispatch(registerUser(formData)).unwrap();
+      await dispatch(registerUser(formData)).unwrap();
       reset();
+      toast.success("Usuario registrado con éxito");
+      navigate(-1);
     } catch (error) {
       if (error instanceof Error) toast.error(error?.message);
+      else toast.error("Error al registrar el usuario");
     }
 
 
@@ -150,69 +167,96 @@ useEffect(() => {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className="flex flex-col gap-4 w-96 mx-auto"
-    >
-      <Label>
-        Email:
-        <Input {...register("email")} className="w-full" />
-      </Label>
+    <div>
+      <div className="flex justify-between items-center p-2 mb-4 border border-gray-200 bg-[#cddafd] rounded-t-lg">
+        <h5 className="text-1xl font-bold text-gray-700 dark:text-white">
+          {mode === "create" ? "Nuevo Usuario" : "Editar Usuario"}
+        </h5>
+        <Button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-500 hover:bg-gray-600 text-white text-sm font-medium rounded-lg cursor-pointer transition-colors shadow-sm"
+        >
+          ← Volver
+        </Button>
+      </div>
 
-      <Label>
-        Usuario:
-        <Input {...register("username")} className="w-full" />
-      </Label>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-4 w-96 mx-auto"
+      >
+        <Label>
+          Email:
+          <Input {...register("email")} className="w-full" />
+        </Label>
 
-      {mode === "create"  && (
-        <>
-          <Label>
-            Contraseña:
-            <Input type="password" {...register("password")} className="w-full" />
-          </Label>
-          <Label>
-            Confirmar contraseña:
-            <Input
-              type="password"
-              {...register("confirmPassword")}
-              className="w-full" />
-          </Label>
-        </>
-      )}
+        <Label>
+          Usuario:
+          <Input {...register("username")} className="w-full" />
+        </Label>
 
-      <Label>
-        Roles:
-        <Select {...register("roles", { valueAsNumber: true })} onChange={handleChangeSelect}  >
-          <option value="">Seleccione</option>
-          {roles.map((rol) => (
-            <option key={rol.id} value={rol.id}>
-              {rol.roleEnum}
-            </option>
-          ))}
-        </Select>
-      </Label>
+        {mode === "create"  && (
+          <>
+            <Label>
+              Contraseña:
+              <Input type="password" {...register("password")} className="w-full" />
+            </Label>
+            <Label>
+              Confirmar contraseña:
+              <Input
+                type="password"
+                {...register("confirmPassword")}
+                className="w-full" />
+            </Label>
+          </>
+        )}
+
+        <Label>
+          Roles:
+          <Select {...register("roles", { valueAsNumber: true })} onChange={handleChangeSelect}  >
+            <option value="">Seleccione</option>
+            {roles.map((rol) => (
+              <option key={rol.id} value={rol.id}>
+                {rol.roleEnum}
+              </option>
+            ))}
+          </Select>
+        </Label>
 
 
-      <Label>
-        Foto de perfil:
-      </Label>
-      {mode === "edit" && user?.profilePicturePath && (
-        <div>
+        <Label>
+          Foto de perfil:
+        </Label>
+        {mode === "edit" && user?.profilePicturePath && (
+          <div>
 
-          <img
-            src={`${API_BASE_URL}${user.profilePicturePath}`}
-            alt="Foto de perfil"
-            className="w-32 h-32 rounded object-cover mb-2"
-          />
+            <img
+              src={`${API_BASE_URL}${user.profilePicturePath}`}
+              alt="Foto de perfil"
+              className="w-32 h-32 rounded object-cover mb-2"
+            />
+          </div>
+
+        )}
+        <Input type="file" {...register("photo")} className="w-full" />
+
+
+        <div className="flex gap-3">
+          <Button
+            type="submit"
+            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm py-2.5 px-4 rounded-lg cursor-pointer shadow-sm transition-colors"
+          >
+            {mode === "create" ? "Registrar" : "Actualizar"}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-medium text-sm py-2.5 px-4 rounded-lg cursor-pointer shadow-sm transition-colors"
+          >
+            Volver
+          </Button>
         </div>
-
-      )}
-      <Input type="file" {...register("photo")} className="w-full" />
-
-
-      <button type="submit" className="bg-blue-600 text-white p-2 rounded">
-        Registrar
-      </button>
-    </form>
+      </form>
+    </div>
   );
 };

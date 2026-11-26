@@ -1,210 +1,211 @@
-import axios, { AxiosInstance, AxiosError, AxiosRequestConfig } from "axios";
-
-import type { AppStore } from "../features";
+import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from "axios";
 import {
-  logout,
-  updateAccessToken,
-  updateUserData,
-} from "../features/user/authSlice";
-//import { logout, updateAccessToken, updateUserData } from "../features/user/authThunk";
-//import { reactRefresh } from "eslint-plugin-react-refresh";
+  getToken,
+  setTokens,
+  clearTokens,
+} from "../utilities/tokenStorage";
+import { credentialsSchema, type Credentials } from "./authCredentials";
 
-//const BASE_URL = "http://localhost:8080/";
+export { setTokens as setToken, clearTokens };
+
 const BASE_URL = import.meta.env.VITE_API_URL;
-let reduxStore: AppStore | null = null;
 
-export const setStore = (store: AppStore) => {
-  reduxStore = store;
+if (!BASE_URL) {
+  throw new Error("[SARH] VITE_API_URL no está definida. Revisá el archivo .env");
+}
+
+export type RefreshedCredentials = Credentials;
+
+export interface ApiErrorInfo {
+  status?: number;
+  message: string;
+}
+
+export const normalizeApiError = (error: unknown): ApiErrorInfo => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { message?: string } | undefined;
+    return {
+      status: error.response?.status,
+      message: data?.message ?? error.message,
+    };
+  }
+  if (error instanceof Error) return { message: error.message };
+  return { message: "Error inesperado" };
 };
 
-const getToken = (): string | null => localStorage.getItem("token");
-const getRefreshToken = (): string | null => localStorage.getItem("refresh_token");
-// const getUser = (): string | null => localStorage.getItem("user");
-// const getRoles = (): string | null => localStorage.getItem("roles");
-
-export const setToken = (
-  accessToken: string,
-  refreshToken?: string,
-  user?: string,
-  roles?: string[]
-) => {
-  localStorage.setItem("token", accessToken);
-  if (refreshToken) localStorage.setItem("refresh_token", refreshToken);
-  if (user) localStorage.setItem("user", user);
-  if (roles) localStorage.setItem("roles", JSON.stringify(roles));
+const readCookie = (name: string): string | null => {
+  if (typeof document === "undefined") return null;
+  const entry = document.cookie
+    .split("; ")
+    .find((item) => item.startsWith(`${name}=`));
+  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
 };
 
-export const clearTokens = () => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("refresh_token");
-  localStorage.removeItem("user");
-  localStorage.removeItem("roles");
-  localStorage.removeItem("photoUrl");
-};
-
-// Crear instancia base
-const axiosWithAuth: AxiosInstance = axios.create({
+const csrfClient = axios.create({
   baseURL: BASE_URL,
+  withCredentials: true,
 });
 
-// Flag para evitar múltiples solicitudes de refresh simultáneas
-let isRefreshing = false;
+let csrfToken: string | null = null;
+let csrfPromise: Promise<string | null> | null = null;
 
-// let refreshPromise: Promise<string | null> | null = null;
+const ensureCsrfToken = (): Promise<string | null> => {
+  if (csrfToken) return Promise.resolve(csrfToken);
+  if (csrfPromise) return csrfPromise;
 
-// 🟩 Interceptor de REQUEST: agrega el access token
+  csrfPromise = (async () => {
+    try {
+      const response = await csrfClient.get("/auth/csrf");
+      csrfToken =
+        response.headers["x-xsrf-token"] ??
+        response.headers["X-XSRF-TOKEN"] ??
+        null;
+      return csrfToken;
+    } catch {
+      return null;
+    } finally {
+      csrfPromise = null;
+    }
+  })();
+
+  return csrfPromise;
+};
+
+const applyCsrfHeader = (config: InternalAxiosRequestConfig) => {
+  const token = csrfToken ?? readCookie("XSRF-TOKEN");
+  if (token) config.headers["X-XSRF-TOKEN"] = token;
+  return config;
+};
+
+export const publicClient = axios.create({
+  baseURL: BASE_URL,
+  withCredentials: true,
+});
+
+const refreshClient = axios.create({
+  baseURL: BASE_URL,
+  withCredentials: true,
+});
+
+refreshClient.interceptors.request.use(async (config) => {
+  await ensureCsrfToken();
+  return applyCsrfHeader(config);
+});
+
+const axiosWithAuth: AxiosInstance = axios.create({
+  baseURL: BASE_URL,
+  withCredentials: true,
+});
+
+publicClient.interceptors.request.use(applyCsrfHeader);
+
+let refreshPromise: Promise<RefreshedCredentials> | null = null;
+
+const postRefresh = async (retryOnCsrfError = true) => {
+  try {
+    return await refreshClient.post("/auth/refresh", {});
+  } catch (error) {
+    if (
+      retryOnCsrfError &&
+      axios.isAxiosError(error) &&
+      error.response?.status === 403
+    ) {
+      csrfToken = null;
+      return postRefresh(false);
+    }
+    throw error;
+  }
+};
+
+export const refreshAccessToken = (): Promise<RefreshedCredentials> => {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const response = await postRefresh();
+
+      const credentials = credentialsSchema.parse({
+        accessToken: response.data?.accessToken ?? response.data?.token,
+        user: response.data?.user ?? response.data?.username,
+        roles: response.data?.roles,
+      });
+
+      setTokens({ accessToken: credentials.accessToken });
+
+      axiosWithAuth.defaults.headers.common.Authorization = `Bearer ${credentials.accessToken}`;
+
+      window.dispatchEvent(
+        new CustomEvent("auth:refreshed", { detail: credentials })
+      );
+
+      return credentials;
+    } catch (error) {
+      clearTokens();
+      delete axiosWithAuth.defaults.headers.common.Authorization;
+      window.dispatchEvent(new CustomEvent("auth:logout"));
+      throw error;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+};
+
 axiosWithAuth.interceptors.request.use(
-  (config) => {
+  async (config: InternalAxiosRequestConfig) => {
+    const method = config.method?.toLowerCase();
+    if (method && ["post", "put", "patch", "delete"].includes(method)) {
+      await ensureCsrfToken();
+    }
+    applyCsrfHeader(config);
     const token = getToken();
-    if (token && config.headers) {
+    if (!config.headers) return config;
+    if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    } else {
+      delete config.headers.Authorization;
     }
     return config;
   },
   (error) => Promise.reject(error)
 );
+
 axiosWithAuth.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-
-    console.log("ENTRO AL INTERCEPTOR RESPONSE");
-    const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
-    const status = error.response?.status;
-    const refreshToken = getRefreshToken();
-
-    console.warn("Interceptor activado:", {
-      status,
-      url: originalRequest.url,
-      hasRefreshToken: !!refreshToken,
-      isRefreshing,
-    });
-
-    if ((status === 401 || status === 403) && !originalRequest._retry) {
-      if (!refreshToken) {
-        console.warn("No hay refreshToken — redirigiendo a login");
-        clearTokens();
-        reduxStore?.dispatch(logout());
-        window.location.replace("/login");
-        return Promise.reject(error);
-      }
-
-      originalRequest._retry = true;
-
-      try {
-        console.log("Intentando refrescar token...");
-        const resp = await axios.post(`${BASE_URL}/auth/refresh`, {refreshToken: refreshToken });
-        console.log("Respuesta refresh:", resp.data);
-
-        const newAccessToken = resp.data?.accessToken || resp.data?.token;
-        const newRefreshToken = resp.data?.refreshToken || refreshToken;
-        const user = resp.data?.user;
-        const roles = resp.data?.roles;
-
-        if (!newAccessToken) throw new Error("El backend no devolvió accessToken");
-
-        setToken(newAccessToken, newRefreshToken, user, roles);
-
-        axiosWithAuth.defaults.headers.common[
-          "Authorization"
-        ] = `Bearer ${newAccessToken}`;
-
-        reduxStore?.dispatch(updateAccessToken(newAccessToken));
-        if (user) reduxStore?.dispatch(updateUserData({ user, roles }));
-
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        }
-
-        console.log("Token refrescado exitosamente.");
-        return axiosWithAuth(originalRequest);
-      } catch (refreshError) {
-        console.error("Error en refresh:", refreshError);
-        clearTokens();
-        reduxStore?.dispatch(logout());
-        window.location.replace("/login");
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    return Promise.reject(error);
-  }
-);
-
-
-/* // 🟥 Interceptor de RESPONSE: maneja expiración del token
-axiosWithAuth.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError) => {
-    const originalRequest = error.config as AxiosRequestConfig & {
+    const originalRequest = error.config as InternalAxiosRequestConfig & {
       _retry?: boolean;
     };
 
-    const status = error.response?.status;
-
-    if ((status === 403 || status === 401) && !originalRequest._retry) {
-      const refreshToken = getRefreshToken();
-      console.log("Token expirado. Intentando refrescar...", refreshToken);
-
-      if (!refreshToken) {
-        clearTokens();
-        reduxStore?.dispatch(logout());
-        window.location.replace("/login");
-        return Promise.reject(error);
-      }
-
-      originalRequest._retry = true;
-
-      if (!isRefreshing) {
-        isRefreshing = true;
-        refreshPromise = axios
-          .post(`${BASE_URL}auth/refresh`, { refreshToken })
-          .then((resp) => {
-            const newAccessToken = resp.data?.accessToken;
-            const newRefreshToken = resp.data?.refreshToken || refreshToken;
-            const user = resp.data?.user;
-            const roles = resp.data?.roles;
-
-            if (!newAccessToken)
-              throw new Error("No se recibió un nuevo accessToken");
-
-            setToken(newAccessToken, newRefreshToken, user, roles);
-
-            reduxStore?.dispatch(updateAccessToken(newAccessToken));
-
-            if (user) reduxStore?.dispatch(updateUserData({ user, roles }));
-
-            axiosWithAuth.defaults.headers.common["Authorization"] = `Bearer ${newAccessToken}`;
-
-            return newAccessToken;
-          })
-          .catch((err) => {
-            clearTokens();
-            reduxStore?.dispatch(logout());
-            window.location.replace("/login");
-            throw err;
-          })
-          .finally(() => {
-            isRefreshing = true;
-          });
-      }
-
-      try {
-        const newToken = await refreshPromise;
-        if (newToken && originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newToken}`;
-        }
-
-        // ✅ Reintentar la solicitud original con el nuevo token
-        return axiosWithAuth(originalRequest);
-      } catch (refreshError) {
-        return Promise.reject(refreshError);
-      }
+    if (
+      error.response?.status !== 401 ||
+      !originalRequest ||
+      originalRequest._retry
+    ) {
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    originalRequest._retry = true;
+
+    try {
+      const { accessToken } = await refreshAccessToken();
+      if (originalRequest.headers) {
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+      }
+      return axiosWithAuth(originalRequest);
+    } catch (refreshError) {
+      return Promise.reject(refreshError);
+    }
   }
-); */
+);
+
+if (typeof window !== "undefined") {
+  window.addEventListener("auth:logout", () => {
+    csrfToken = null;
+    clearTokens();
+    delete axiosWithAuth.defaults.headers.common.Authorization;
+  });
+}
 
 export default axiosWithAuth;

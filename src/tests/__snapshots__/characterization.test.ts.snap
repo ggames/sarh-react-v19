@@ -1,0 +1,202 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`routeConfig > congela rutas, roles y uso de layout 1`] = `
+[
+  {
+    "allowedRoles": undefined,
+    "layout": undefined,
+    "path": "/login",
+  },
+  {
+    "allowedRoles": undefined,
+    "layout": undefined,
+    "path": "/unauthorized",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/materias",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/departamento",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/cargos/all",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/agentes/all",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/plantas",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/transformaciones",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/reporte-plantas",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/change",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+    ],
+    "layout": true,
+    "path": "/puntos",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+    ],
+    "layout": true,
+    "path": "/usuarios",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ADMIN",
+    ],
+    "layout": true,
+    "path": "/resetpassword",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ADMIN",
+    ],
+    "layout": true,
+    "path": "/register/create",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ADMIN",
+    ],
+    "layout": true,
+    "path": "/register/edit/:id",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/agente/create",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/agente/edit/:id",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/transformacion",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/planta/edit/:id",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/planta/create",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/cargo/edit/:id",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/cargo/create",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/departamento/edit/:id",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/departamento/create",
+  },
+  {
+    "allowedRoles": undefined,
+    "layout": undefined,
+    "path": "*",
+  },
+]
+`;

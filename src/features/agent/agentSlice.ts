@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 import { AgentWithId } from "../../models/agent.d";
-import { fetchAgents, fetchAgentById, addAgent, updateAgent } from "./agentThunk";
+import { fetchAgents, fetchAgentById, addAgent, updateAgent, deleteAgent } from "./agentThunk";
 
 interface AgentState {
   agents: AgentWithId[];
@@ -94,6 +94,21 @@ const agentSlice = createSlice({
         }
       )
       .addCase(updateAgent.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(deleteAgent.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(deleteAgent.fulfilled, (state, action: PayloadAction<number>) => {
+        state.loading = false;
+        state.agents = state.agents.filter((agent) => agent.id !== action.payload);
+        if (state.selectedAgent && state.selectedAgent.id === action.payload) {
+          state.selectedAgent = null;
+        }
+      })
+      .addCase(deleteAgent.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
       });

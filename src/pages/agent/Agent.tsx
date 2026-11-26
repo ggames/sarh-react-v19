@@ -2,14 +2,11 @@ import { DocumentType } from '../../constants/DocumentType';
 
 
 
-//import { format } from 'date-fns';
-import { useNavigate, useParams } from 'react-router-dom';
-// import { useAppSelector } from '../../hooks/store';
-// import { useEffect } from 'react';
+import { Button } from '../../components/ui/Button';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { useEffect } from 'react';
 import { RootState } from '../../features';
-
 import { useForm } from 'react-hook-form';
 import { Label } from '../../components/ui/Label';
 import { Input } from '../../components/ui/Input';
@@ -24,7 +21,7 @@ import { toast } from 'react-toastify';
 
 
 
-export default function Agent({ mode }: { mode: "create" | "edit" }) {
+const AgentComponent = function Agent({ mode }: { mode: "create" | "edit" }) {
 
     const { id } = useParams<{ id: string }>();
     const { agent } = useAppSelector((state: RootState) => state.agents);
@@ -48,7 +45,7 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
         phone?: string;
     }
 
-    const { register, setValue, handleSubmit, setError, formState: { errors } } = useForm<AgentFields>()
+    const { register, setValue, handleSubmit, setError, formState: { errors } } = useForm<AgentFields>();
 
     // const { updateAgent, fetchAgentById } = useAgentAction();
 
@@ -61,20 +58,16 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
             dispatch(fetchAgentById({ agentId: Number(id) }));
 
 
-            console.log("ID PARAMS ", agent);
         }
 
 
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id, mode, dispatch]);
 
     useEffect(() => {
 
-        console.log("AGENTE SELECCIONADO ", agent);
 
 
         if (mode === "edit" && agent) {
-            console.log("Fecha nacimiento ", agent.birthdate);
 
             setValue("id", agent.id);
             setValue("firstname", agent?.firstname ?? "");
@@ -90,7 +83,7 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
             setValue("phone", agent.phone);
 
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+         
     }, [mode, agent, setValue])
 
 
@@ -135,9 +128,8 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
     }
 
 
-    const onSubmit = (data: AgentFields) => {
+    const onSubmit = async (data: AgentFields) => {
 
-        console.log("Agente para editar ", data);
         const leavingdateString = data.leavingdate?.toString() as string;
         const birthdateString = data.birthdate?.toString() as string;
 
@@ -158,36 +150,28 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
             email: data.email
         };
         if (mode === "edit") {
-
             try {
-                dispatch(updateAgent({ agentId: data.id, agent: data })).unwrap();
-
-                navigate('/agentes/all');
-
+                await dispatch(updateAgent({ agentId: data.id, agent: data })).unwrap();
+                toast.success("Agente actualizado exitosamente");
+                navigate(-1);
             } catch (error) {
                 if (error instanceof Error)
                     toast.error(error?.message);
-
+                else
+                    toast.error("Error al actualizar el agente");
             }
-
         } else {
-
             try {
-                dispatch(addAgent(agentRequest)).unwrap();
-
-               // navigate('/agentes/all');
-
+                await dispatch(addAgent(agentRequest)).unwrap();
+                toast.success("Agente creado exitosamente");
+                navigate(-1);
             } catch (error) {
                 if (error instanceof Error)
                     toast.error(error?.message);
-
+                else
+                    toast.error("Error al crear el agente");
             }
-
-
         }
-
-
-
     }
 
 
@@ -195,9 +179,18 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
 
         <div>
 
-            <h5 className="p-2 mb-1 text-1xl font-bold text-gray-400 dark:text-white border border-gray-200 bg-[#cddafd] rounded-t-lg">
-                {mode === "create" ? "Nuevo Agente" : "Editar Agente"}
-            </h5>
+            <div className="flex justify-between items-center p-2 mb-1 border border-gray-200 bg-[#cddafd] rounded-t-lg">
+                <h5 className="text-1xl font-bold text-gray-700 dark:text-white">
+                    {mode === "create" ? "Nuevo Agente" : "Editar Agente"}
+                </h5>
+                <Button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-500 hover:bg-gray-600 text-white text-sm font-medium rounded-lg cursor-pointer transition-colors shadow-sm"
+                >
+                    ← Volver
+                </Button>
+            </div>
             <div className="p-6 space-y-6">
                 <form onSubmit={handleSubmit(onSubmit)} >
 
@@ -320,13 +313,20 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
 
 
                     </div>
-                    <div className="mt-10">
-                        <button
+                    <div className="mt-10 flex items-center gap-4">
+                        <Button
                             type="submit"
-                            className="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600"
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm px-5 py-2.5 rounded-lg cursor-pointer transition-colors shadow-sm"
                         >
                             Guardar
-                        </button>
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => navigate(-1)}
+                            className="bg-gray-500 hover:bg-gray-600 text-white font-medium text-sm px-5 py-2.5 rounded-lg cursor-pointer transition-colors shadow-sm"
+                        >
+                            Volver
+                        </Button>
                     </div>
                 </form>
             </div>
@@ -351,3 +351,7 @@ export default function Agent({ mode }: { mode: "create" | "edit" }) {
 
        fetchData();
    }, [agentId]); */
+
+// Export the component for lazy loading
+export const Agent = AgentComponent;
+export default AgentComponent;

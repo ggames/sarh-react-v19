@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { registerSchema } from '@/domain/auth/register';
+import { percentageSchema } from '@/domain/point/percentage';
+
+const validRegistration = {
+  username: 'juan.perez',
+  email: 'juan@example.com',
+  password: 'Abcdefg1',
+  confirmPassword: 'Abcdefg1',
+  roles: ['ROLE_USER'],
+};
+
+describe('validación en bordes', () => {
+  it('acepta un registro válido según las reglas actuales', () => {
+    expect(registerSchema.safeParse(validRegistration).success).toBe(true);
+  });
+
+  it('rechaza email inválido, contraseña débil y sin roles', () => {
+    expect(
+      registerSchema.safeParse({ ...validRegistration, email: 'correo' }).success
+    ).toBe(false);
+    expect(
+      registerSchema.safeParse({
+        ...validRegistration,
+        password: 'abc',
+        confirmPassword: 'abc',
+      }).success
+    ).toBe(false);
+    expect(
+      registerSchema.safeParse({ ...validRegistration, roles: [] }).success
+    ).toBe(false);
+  });
+
+  it('rechaza Infinity y porcentajes fuera de rango', () => {
+    expect(percentageSchema.safeParse({ percentage: Infinity }).success).toBe(false);
+    expect(percentageSchema.safeParse({ percentage: 101 }).success).toBe(false);
+    expect(percentageSchema.safeParse({ percentage: 10 }).success).toBe(true);
+  });
+});

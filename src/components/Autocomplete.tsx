@@ -256,4 +256,4 @@ export function Autocomplete<T>({
     </div>
   );
 }
-export default Autocomplete;
+export default React.memo(Autocomplete) as typeof Autocomplete;

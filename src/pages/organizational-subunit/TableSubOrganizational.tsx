@@ -1,111 +1,220 @@
+import { useEffect, useState, useMemo } from "react";
 import { FaPlus } from "react-icons/fa";
-
 import { RootState } from "../../features";
 import { useAppDispatch, useAppSelector } from "../../hooks/store";
-import { useEffect } from "react";
-//import { fetchSuborganizationalUnits } from '../features/agent/suborganizational/suborganizationalThunk';
-import { Spinner } from "../../components/ui/Spinner";
+import { AsyncView } from "@/components/ui/AsyncView";
+import { fromLegacyAsync } from "@/types/AsyncState";
 import { Link } from "react-router-dom";
 import { LuFilePen, LuTrash2 } from "react-icons/lu";
-import { fetchSuborganizationalUnits } from "../../features/suborganizational/suborganizationalThunk";
+import { fetchSuborganizationalUnits, deleteOrganizationalSubUnit } from "../../features/suborganizational/suborganizationalThunk";
+import { Pagination } from "../../components/ui/Pagination";
+import Swal from "sweetalert2";
+import Button from '@/components/ui/Button';
 
 export const TableSubOrganizational = () => {
+  const dispatch = useAppDispatch();
+  const { suborganizationalDTOs, loading, error } = useAppSelector(
+    (state: RootState) => state.suborganizationals
+  );
+  const listState = fromLegacyAsync(suborganizationalDTOs, loading, error);
 
-    const dispatch = useAppDispatch();
-    const { suborganizationalDTOs, loading } = useAppSelector((state: RootState) => state.suborganizationals);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
-    useEffect(() => {
-        dispatch(fetchSuborganizationalUnits());
-    }, []);
+  const handleDelete = async (id: number) => {
+    const result = await Swal.fire({
+      title: "¿Está seguro?",
+      text: "¿Está seguro de que desea eliminar esta cátedra/área?",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#6b7280",
+      confirmButtonText: "Sí, eliminar",
+      cancelButtonText: "Cancelar",
+    });
 
-    return (
-        <div className="container max-w-6xl mx-auto px-4 py-6">
-            <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-semibold text-gray-700">
-                    Información de Materia
-                </h2>
+    if (result.isConfirmed) {
+      await dispatch(deleteOrganizationalSubUnit(id));
+    }
+  };
 
-                <Link to={"/materia/create"} className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 py-3 px-6 font-dm text-base font-medium text-white shadow-xl shadow-green-400/75 transition-transform duration-200 ease-in-out hover:scale-[1.02]"
-                >
-                    Agregar <FaPlus />
-                </Link>
-            </div>
+  useEffect(() => {
+    dispatch(fetchSuborganizationalUnits());
+  }, [dispatch]);
 
+  const allSubunits = useMemo(
+    () => (Array.isArray(suborganizationalDTOs) ? suborganizationalDTOs : []),
+    [suborganizationalDTOs]
+  );
 
-            <div
-                id="scrollableDiv"
-                className="w-full h-[75vh] overflow-y-auto border border-gray-200 rounded-lg shadow-sm"
-            >
-                <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-[#d5d8d3]">
-                        <tr>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider">ID</th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider">Materia</th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-winder">Cod Guarani</th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider">Departamento</th>
-                            <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 capitalize tracking-wider">Acciones</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {loading ? (
-                            <tr>
-                                <td colSpan={6} className="items-center">
-                                    <Spinner></Spinner>
-                                </td>
-                            </tr>) : Array.isArray(suborganizationalDTOs) && suborganizationalDTOs.length > 0 ?
-                            (suborganizationalDTOs.map((suborganizational) => (
-                                <tr key={suborganizational.id}>
-                                    <td className="px-6 py-2 whitespace-nowrap">
-                                        <div className="flex items-center">
-                                            <div className="ml-4">
-                                                <div className="text-sm font-medium text-gray-500">
-                                                    {suborganizational.id}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-2 whitespace-nowrap">
-                                        <div className="text-sm text-gray-500">
-                                            {suborganizational.nameSubUnit}
-                                        </div>
-
-                                    </td>
-                                    <td className="px-6 py-3 whitespace-nowrap">
-                                        <div className="text-sm text-gray-500">
-                                            {suborganizational.guaraniCode ?? 'N/A'}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-3 whitespace-nowrap">
-                                        <div className="text-sm text-gray-500">
-                                            {suborganizational.nameUnit}
-                                        </div>
-                                    </td>
-
-
-                                    <td className="p-6 py-4 font-medium text-gray-900 
-                    dark:text-white break-words max-w-xs">
-                                        <div className="grid grid-cols-2 gap-1">
-                                            <Link to={`/materia/edit/${suborganizational.id}`}>
-                                                <LuFilePen size={20} />
-                                            </Link>
-                                            <Link to={'#'}>
-                                                <LuTrash2 size={20} />
-                                            </Link>
-                                        </div>
-
-                                    </td>
-                                </tr>
-                            ))) :
-                            (<></>)
-
-                        }
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </div>
+  const filteredSubunits = useMemo(() => {
+    if (!searchQuery.trim()) return allSubunits;
+    const q = searchQuery.toLowerCase();
+    return allSubunits.filter(
+      (s) =>
+        s.nameSubUnit?.toLowerCase().includes(q) ||
+        s.guaraniCode?.toLowerCase().includes(q) ||
+        s.nameUnit?.toLowerCase().includes(q) ||
+        String(s.id).includes(q)
     );
-}
+  }, [allSubunits, searchQuery]);
+
+  const totalPages = Math.ceil(filteredSubunits.length / itemsPerPage) || 1;
+  const paginatedSubunits = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredSubunits.slice(start, start + itemsPerPage);
+  }, [filteredSubunits, currentPage, itemsPerPage]);
+
+  return (
+    <div className="container max-w-6xl mx-auto px-4 py-6">
+      {/* ── Header ─────────────────────────────────────────────────── */}
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">
+            Materias / Subunidades
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Gestión de materias académicas y códigos guaraní
+          </p>
+        </div>
+
+        <Link
+          to="/materia/create"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-lg shadow-sm hover:shadow transition-all duration-150 cursor-pointer"
+        >
+          <FaPlus className="w-3.5 h-3.5" />
+          <span>Nueva Materia</span>
+        </Link>
+      </div>
+
+      {/* ── Barra de búsqueda ───────────────────────────────────────── */}
+      <div className="mb-4 flex items-center gap-2">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setCurrentPage(1);
+          }}
+          placeholder="Buscar por materia, código guaraní o departamento…"
+          className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-white"
+        />
+        {searchQuery && (
+          <Button
+            type="button"
+            onClick={() => {
+              setSearchQuery("");
+              setCurrentPage(1);
+            }}
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-500 hover:bg-gray-100 transition cursor-pointer"
+            title="Limpiar búsqueda"
+          >
+            ✕
+          </Button>
+        )}
+      </div>
+
+      {searchQuery.length >= 1 && (
+        <p className="mb-3 text-xs text-gray-500 text-left">
+          {filteredSubunits.length === 0
+            ? "Sin resultados para la búsqueda."
+            : `Mostrando ${filteredSubunits.length} resultado${
+                filteredSubunits.length !== 1 ? "s" : ""
+              }.`}
+        </p>
+      )}
+
+      <AsyncView state={listState}>
+        {() => (
+      <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 text-left">
+            <thead className="bg-gray-100 border-b border-gray-200 text-left">
+              <tr>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  ID
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Materia
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Código Guaraní
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Departamento
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Acciones
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-gray-100 bg-white text-left">
+              {paginatedSubunits.length > 0 ? (
+                paginatedSubunits.map((suborganizational) => (
+                  <tr key={suborganizational.id} className="hover:bg-blue-50/40 transition-colors">
+                    <td className="px-6 py-4 text-left text-sm font-medium text-gray-600 whitespace-nowrap">
+                      {suborganizational.id}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm font-medium text-gray-900 whitespace-nowrap">
+                      {suborganizational.nameSubUnit}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {suborganizational.guaraniCode ?? "N/A"}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {suborganizational.nameUnit}
+                    </td>
+
+                    <td className="px-6 py-4 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center justify-center gap-2 text-gray-600">
+                        <Link
+                          to={`/materia/edit/${suborganizational.id}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition-colors cursor-pointer"
+                          title="Editar materia"
+                        >
+                          <LuFilePen size={18} />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(suborganizational.id)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors cursor-pointer"
+                          title="Eliminar materia"
+                        >
+                          <LuTrash2 size={18} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-sm text-gray-400">
+                    {searchQuery.length >= 1
+                      ? "No se encontraron materias con ese criterio."
+                      : "No hay materias registradas."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filteredSubunits.length}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          onItemsPerPageChange={setItemsPerPage}
+        />
+      </div>
+        )}
+      </AsyncView>
+    </div>
+  );
+};

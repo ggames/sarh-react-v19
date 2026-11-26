@@ -1,6 +1,6 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { TransformationWithId } from "../../models/transformation";
-import { addTransformation, fetchTransformationLast, fetchTransformations } from "./transformationThunk";
+import { addTransformation, fetchTransformationLast, fetchTransformations, deleteTransformation } from "./transformationThunk";
 
 
 
@@ -68,11 +68,27 @@ const transformationSlice = createSlice({
         builder.addCase(addTransformation.fulfilled, (state, action)=> {
             state.loading = false;
             state.transformation = action.payload;
+            state.transformations.push(action.payload);
         });
         builder.addCase(addTransformation.rejected, (state, action) =>{
             state.loading = false;
             state.error = action.payload as string;
-        })
+        });
+        builder.addCase(deleteTransformation.pending, (state) => {
+            state.loading = true;
+            state.error = null;
+        });
+        builder.addCase(deleteTransformation.fulfilled, (state, action: PayloadAction<number>) => {
+            state.loading = false;
+            state.transformations = state.transformations.filter((t) => t.id !== action.payload);
+            if (state.transformation && state.transformation.id === action.payload) {
+                state.transformation = null;
+            }
+        });
+        builder.addCase(deleteTransformation.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload as string;
+        });
     }
 })
 

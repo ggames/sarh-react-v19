@@ -1,4 +1,3 @@
-
 type Props = React.ButtonHTMLAttributes<HTMLButtonElement>;
 
 export const Button = ({children, className, ...props}: Props) => {
@@ -7,9 +6,11 @@ export const Button = ({children, className, ...props}: Props) => {
             {...props}
            
           >
-            { children }
-          </button>
-  )
+             { children }
+           </button>
+   )
 }
+
+export default Button;
 
 
