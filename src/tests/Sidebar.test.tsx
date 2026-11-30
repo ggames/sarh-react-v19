@@ -19,6 +19,7 @@ import * as store from '@/hooks/store';
 
 describe('Sidebar', () => {
   beforeEach(() => {
+    window.history.pushState({}, '', '/');
     mockDispatch.mockClear();
     (store.useAppSelector as Mock).mockReturnValue(['ROLE_ADMIN', 'ROLE_ONLY_CONSULT']);
   });
@@ -47,5 +48,6 @@ describe('Sidebar', () => {
       fireEvent.click(button);
     });
     expect(mockDispatch).toHaveBeenCalledWith(expect.any(Function));
+    expect(window.location.pathname).toBe('/login');
   });
 });

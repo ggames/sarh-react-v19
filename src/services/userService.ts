@@ -83,11 +83,19 @@ export const registerUser = createAsyncThunk("user/registerUser",
     }
 )
 
+const blobToDataUrl = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error ?? new Error("No se pudo leer la foto"));
+        reader.readAsDataURL(blob);
+    });
+
 export const fetchUserPhoto = async (username: string): Promise<string> => {
-    const response = await axiosWithAuth.get(`/user/${username}/photo`, {
+    const response = await axiosWithAuth.get<Blob>(`/user/${username}/photo`, {
         responseType: 'blob'
     });
-    return URL.createObjectURL(response.data);
+    return blobToDataUrl(response.data);
 }
 export const updateUserProfilePicture = createAsyncThunk<
     string, // backend devuelve la nueva ruta

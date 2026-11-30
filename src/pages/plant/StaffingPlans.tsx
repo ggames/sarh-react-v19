@@ -56,7 +56,8 @@ export const StaffingPlans = () => {
         p.document?.toLowerCase().includes(q) ||
         p.nameSubUnit?.toLowerCase().includes(q) ||
         p.namePosition?.toLowerCase().includes(q) ||
-        String(p.id).includes(q)
+        String(p.id).includes(q) ||
+        String(p.positionId ?? "").includes(q)
     );
   }, [allPlants, searchQuery]);
 
@@ -172,6 +173,7 @@ export const StaffingPlans = () => {
 
                     <td className="px-6 py-4 text-left text-sm whitespace-nowrap">
                       <div className="font-medium text-gray-900">{plant.nameSubUnit}</div>
+                      <div className="text-gray-600 text-xs">ID cargo: {plant.positionId ?? "-"}</div>
                       <div className="text-gray-500 text-xs">{plant.namePosition}</div>
                     </td>
 

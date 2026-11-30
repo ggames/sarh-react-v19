@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CharacterPlant } from "../../../constants/CharacterPlant";
 import { PlantStatus } from "../../../constants/PlantStatus";
 import {
-  hasValidDateRange,
+  hasValidPlantStatusDates,
   plantPositionFields,
 } from "../../../domain/plant/plantPosition";
 
@@ -33,9 +33,9 @@ export const plantPositionCreateSchema = z
     reasonForMovement: z.string().min(10, "El motivo es poco claro"),
     ...plantPositionFields,
   })
-  .refine(hasValidDateRange, {
-    path: ["dateTo"],
-    message: "La fecha de fin no puede ser anterior al inicio",
+  .refine(hasValidPlantStatusDates, {
+    path: ["licenseDate"],
+    message: "Las fechas no son coherentes con el estado seleccionado",
   });
 
 export type PlantPositionCreateForm = z.infer<
@@ -65,4 +65,6 @@ export const plantPositionCreateDefaults: PlantPositionCreateForm = {
   currentStatus: PlantStatus.ACTIVO,
   dateFrom: new Date().toISOString().split("T")[0],
   dateTo: "",
+  licenseDate: "",
+  suspensionDate: "",
 };

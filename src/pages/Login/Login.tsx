@@ -9,7 +9,7 @@ import { Button } from "../../components/ui/Button";
 
 export function Login() {
   const dispatch = useAppDispatch();
-  const { accessToken, error, loading } = useAppSelector((state) => state.auth);
+  const { accessToken, error, loading, mustChangePassword } = useAppSelector((state) => state.auth);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
@@ -18,16 +18,20 @@ export function Login() {
 
   useEffect(() => {
     if (accessToken && !loading) {
-      navigate(from, { replace: true });
+      navigate(mustChangePassword ? "/change" : from, { replace: true });
     }
-  }, [accessToken, loading, from, navigate]);
+  }, [accessToken, loading, mustChangePassword, from, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await dispatch(loginUser({ username, password })).unwrap();
-      await dispatch(loadUserSession({ username }));
-      navigate("/", { replace: true });
+      const credentials = await dispatch(loginUser({ username, password })).unwrap();
+      if (credentials.mustChangePassword) {
+        navigate("/change", { replace: true });
+        return;
+      }
+      await dispatch(loadUserSession({ username: credentials.username || username }));
+      navigate(from, { replace: true });
     } catch (err) {
       if (err instanceof AxiosError) {
         console.error("Error al iniciar sesión:", err.response?.data?.message || err.message);

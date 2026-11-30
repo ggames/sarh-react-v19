@@ -91,6 +91,15 @@ exports[`routeConfig > congela rutas, roles y uso de layout 1`] = `
       "ROLE_USER",
     ],
     "layout": true,
+    "path": "/informes/:reportId",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_ONLY_CONSULT",
+      "ROLE_ADMIN",
+      "ROLE_USER",
+    ],
+    "layout": true,
     "path": "/change",
   },
   {

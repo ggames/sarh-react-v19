@@ -12,6 +12,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { fetchUserById } from "../../features/user/userThunk";
 import Button from '@/components/ui/Button';
 import { registerSchema } from "../../domain/auth/register";
+import { toApiRole } from "../../constants/Roles";
 
 
 //import { UserRequest, UserWithId } from "../../models/user";
@@ -79,12 +80,10 @@ useEffect(() => {
   };
 
   const onSubmit = async (data: RegisterFormInputs) => {
-    const rolesToSend = selectedRol.map((id) => {
+    const rolesToSend = selectedRol.flatMap((id) => {
       const rolData = roles.find((rol) => rol.id === Number(id));
-      return {
-        id: rolData?.id ?? Number(id),
-        roleEnum: rolData?.roleEnum ?? "",
-      };
+      const roleEnum = toApiRole(rolData?.roleEnum ?? "");
+      return roleEnum ? [{ id: rolData?.id ?? Number(id), roleEnum }] : [];
     });
 
     if (mode === "create") {

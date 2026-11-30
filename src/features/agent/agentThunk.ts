@@ -58,7 +58,7 @@ export const fetchAgentByDocument = createAsyncThunk(
       );
       return data;
     } catch (error) {
-      return rejectWithValue(error);
+      return rejectWithValue(stringifyError(error));
     }
   }
 );

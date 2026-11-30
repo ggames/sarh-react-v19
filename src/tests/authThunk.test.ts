@@ -105,14 +105,24 @@ describe("authThunk - loginUser", () => {
 });
 
 describe("authThunk - changePasswordThunk", () => {
-  it("devuelve el mensaje del cambio", async () => {
+  it("envía el Bearer, refresca el token y devuelve el mensaje del cambio", async () => {
     const resp = { data: { message: "OK" } };
-    (publicClient.post as Mock).mockResolvedValueOnce(resp);
+    (axiosWithAuth.post as Mock).mockResolvedValueOnce(resp);
+    (refreshAccessToken as Mock).mockResolvedValueOnce({
+      accessToken: "refreshed",
+      mustChangePassword: false,
+    });
 
     const action = await createStore().dispatch(
       changePasswordThunk({ currentPassword: "old", newPassword: "new" })
     );
 
+    expect(axiosWithAuth.post).toHaveBeenCalledWith(
+      "/auth/change",
+      { currentPassword: "old", newPassword: "new" },
+      { signal: expect.any(AbortSignal) }
+    );
+    expect(refreshAccessToken).toHaveBeenCalledOnce();
     expect((action as unknown as { payload: unknown }).payload).toEqual(resp.data);
   });
 });
@@ -142,5 +152,26 @@ describe("authThunk - logoutSession", () => {
     expect(axiosWithAuth.post).toHaveBeenCalledWith("/auth/logout");
     expect(store.getState().auth.isAuthenticated).toBe(false);
     expect(store.getState().auth.accessToken).toBeNull();
+  });
+
+  it("limpia el estado antes de esperar la revocación en el servidor", async () => {
+    const store = createStore();
+    store.dispatch(loginSuccess({ accessToken: "t", user: "u", roles: [] }));
+
+    let resolveLogout!: () => void;
+    (axiosWithAuth.post as Mock).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveLogout = resolve;
+      })
+    );
+
+    const pending = store.dispatch(logoutSession());
+
+    expect(store.getState().auth.isAuthenticated).toBe(false);
+    expect(store.getState().auth.accessToken).toBeNull();
+    expect(store.getState().auth.loading).toBe(false);
+
+    resolveLogout();
+    await pending;
   });
 });

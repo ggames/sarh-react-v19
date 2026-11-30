@@ -1,8 +1,9 @@
 import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { RootState } from "../../features";
 import { useAppDispatch, useAppSelector } from "../../hooks/store";
 import { validatePassword } from "../../utilities/passwordValidator";
-import { changePasswordThunk } from "../../features/user";
+import { changePasswordThunk, resetPasswordChanged } from "../../features/user";
 import { Button } from "../../components/ui/Button";
 
 
@@ -15,6 +16,7 @@ interface ChangePasswordForm {
 export const RestartPassword = () => {
 
     const dispatch = useAppDispatch();
+    const navigate = useNavigate();
 
     const { loading, error, passwordChanged } = useAppSelector((state: RootState) => state.auth);
 
@@ -22,7 +24,6 @@ export const RestartPassword = () => {
         handleSubmit,
         setError,
         formState: { errors },
-        
     } = useForm<ChangePasswordForm>({ mode: 'onSubmit' });
 
 
@@ -71,6 +72,16 @@ export const RestartPassword = () => {
                     <p className="mt-2 text-gray-600">
                         El cambio se realizó correctamente
                     </p>
+                    <Button
+                        type="button"
+                        className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white"
+                        onClick={() => {
+                            dispatch(resetPasswordChanged());
+                            navigate("/", { replace: true });
+                        }}
+                    >
+                        Continuar al inicio
+                    </Button>
                 </div>
             </div>
         );

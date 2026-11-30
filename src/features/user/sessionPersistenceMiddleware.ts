@@ -6,10 +6,9 @@ import {
   updateAccessToken,
   updateUserData,
 } from './authActions';
-import { setUserPhoto } from './userActions';
 import { loginUser } from './authThunk';
+import { loadUserSession } from './userThunk';
 import { setTokens, clearTokens } from '../../utilities/tokenStorage';
-import { storePhotoUrl } from '../../utilities/photoStorage';
 
 type AuthSlice = { auth: { accessToken: string | null } };
 
@@ -17,7 +16,7 @@ export const sessionPersistenceMiddleware = createListenerMiddleware();
 
 sessionPersistenceMiddleware.startListening({
   matcher: isAnyOf(loginSuccess, credentialsUpdated, updateAccessToken, loginUser.fulfilled),
-  effect: (action) => {
+  effect: (action, api) => {
     if (updateAccessToken.match(action)) {
       setTokens({ accessToken: action.payload });
       return;
@@ -28,6 +27,10 @@ sessionPersistenceMiddleware.startListening({
     }
     if (loginUser.fulfilled.match(action)) {
       setTokens({ accessToken: action.payload.accessToken });
+      const username = action.payload.user ?? action.payload.username;
+      if (username && !action.payload.mustChangePassword) {
+        void api.dispatch(loadUserSession({ username }));
+      }
     }
   },
 });
@@ -43,9 +46,4 @@ sessionPersistenceMiddleware.startListening({
 sessionPersistenceMiddleware.startListening({
   actionCreator: logout,
   effect: () => clearTokens(),
-});
-
-sessionPersistenceMiddleware.startListening({
-  actionCreator: setUserPhoto,
-  effect: (action) => storePhotoUrl(action.payload),
 });

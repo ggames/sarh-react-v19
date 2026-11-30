@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useAppDispatch } from "../hooks/store";
 import { bootstrapAuth } from "../features/user/authThunk";
+import { loadUserSession } from "../features/user/userThunk";
 import { credentialsUpdated, logout } from "../features/user";
 import { credentialsSchema } from "../api/authCredentials";
 
@@ -24,7 +25,15 @@ export const AuthBootstrap = () => {
 
     if (!started.current) {
       started.current = true;
-      void dispatch(bootstrapAuth());
+      void dispatch(bootstrapAuth()).then((action) => {
+        if (
+          bootstrapAuth.fulfilled.match(action) &&
+          action.payload.user &&
+          !action.payload.mustChangePassword
+        ) {
+          void dispatch(loadUserSession({ username: action.payload.user }));
+        }
+      });
     }
 
     return () => {

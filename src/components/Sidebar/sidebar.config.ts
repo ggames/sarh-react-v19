@@ -1,4 +1,5 @@
 import { IconType } from "react-icons";
+import { reportMenuItems } from "@/constants/reports";
 import { FaFileInvoiceDollar, FaUsers, FaUsersCog } from "react-icons/fa";
 import { GrUserWorker } from "react-icons/gr";
 import { LiaUserClockSolid } from "react-icons/lia";
@@ -15,10 +16,15 @@ export interface ISidebarItem {
   items?: ISubItem[]; // Nested items
 }
 
-interface ISubItem {
+export interface ISubItem {
   name: string;
   path: string;
 }
+
+const reportSubItems: ISubItem[] = reportMenuItems.map(({ label, path }) => ({
+  name: label,
+  path,
+}));
 
 // ========  Menu ONLY CONSULT =============
 export const onlyConsultItems: ISidebarItem[] = [
@@ -83,7 +89,7 @@ export const onlyConsultItems: ISidebarItem[] = [
           name: "De planta",
           path: "/reporte-plantas",
         },
-       
+        ...reportSubItems,
       ],
     },
 ];
@@ -137,6 +143,18 @@ export const adminItems: ISidebarItem[] = [
     name: "Cambiar Contraseña",
     path: "/change",
     icon: TbPasswordUser
+  },
+  {
+    name: "Informes",
+    path: "/settings",
+    icon: TbReport,
+    items: [
+      {
+        name: "De planta",
+        path: "/reporte-plantas",
+      },
+      ...reportSubItems,
+    ],
   },
 ];
 
@@ -194,6 +212,7 @@ export const userItems: ISidebarItem[] =
           name: "De planta",
           path: "/reporte-plantas",
         },
+        ...reportSubItems,
         {
           name: "Security",
           path: "/settings/security",

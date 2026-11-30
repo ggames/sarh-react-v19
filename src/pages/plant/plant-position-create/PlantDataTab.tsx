@@ -14,8 +14,17 @@ import { PlantPositionCreateForm } from "./plantPositionCreateSchema";
 export const PlantDataTab = () => {
   const {
     register,
+    watch,
     formState: { errors },
   } = useFormContext<PlantPositionCreateForm>();
+
+  const currentStatus = watch("currentStatus");
+  const requiresCese =
+    currentStatus === PlantStatus.FINALIZADO ||
+    currentStatus === PlantStatus.RENUNCIA;
+  const requiresLicense =
+    currentStatus === PlantStatus.LICENCIA_TRANSITORIA;
+  const requiresSuspension = currentStatus === PlantStatus.SUSPENDIDO;
 
   const dispatch = useAppDispatch();
   const { suborganizationalDTOs } = useAppSelector(
@@ -74,8 +83,31 @@ export const PlantDataTab = () => {
           )}
         </div>
         <div>
-          <Label htmlFor="dateTo">Fecha Hasta</Label>
+          <Label htmlFor="dateTo">Fecha Cese{requiresCese ? " *" : ""}</Label>
           <Input type="date" {...register("dateTo")} />
+          {errors.dateTo && <p className="text-red-500">Fecha de cese inválida</p>}
+        </div>
+        <div>
+          <Label htmlFor="licenseDate">
+            Fecha Licencia Transitoria{requiresLicense ? " *" : ""}
+          </Label>
+          <Input type="date" {...register("licenseDate")} />
+          {errors.licenseDate && (
+            <p className="text-red-500">
+              La licencia debe estar dentro del periodo de la designación
+            </p>
+          )}
+        </div>
+        <div>
+          <Label htmlFor="suspensionDate">
+            Fecha de Suspensión{requiresSuspension ? " *" : ""}
+          </Label>
+          <Input type="date" {...register("suspensionDate")} />
+          {errors.suspensionDate && (
+            <p className="text-red-500">
+              La suspensión debe estar dentro del periodo de la designación
+            </p>
+          )}
         </div>
       </div>
 

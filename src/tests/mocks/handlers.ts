@@ -74,6 +74,59 @@ export const handlers = [
   http.get(endpoint('/transformation/all'), () => jsonPage([])),
   http.get(endpoint('/transformation/last'), () => HttpResponse.json(null)),
 
+  http.get(endpoint('/reports/catalog'), () =>
+    HttpResponse.json([
+      {
+        id: 'movimientos',
+        type: 'MOVIMIENTOS',
+        title: 'Movimientos de planta',
+        description: 'Altas, bajas y traslados',
+        dateRangeSupported: true,
+        unitFilterSupported: true,
+      },
+      {
+        id: 'distribucion-ocupacion',
+        type: 'DISTRIBUCION_OCUPACION',
+        title: 'Distribución de ocupación',
+        description: 'Ocupación y vacantes por unidad con gráficos',
+        dateRangeSupported: false,
+        unitFilterSupported: true,
+      },
+    ])
+  ),
+  http.get(endpoint('/reports/:reportId/excel'), () =>
+    new HttpResponse(new Blob(['excel']), {
+      headers: {
+        'content-type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    })
+  ),
+  http.get(endpoint('/reports/distribucion-ocupacion'), () =>
+    HttpResponse.json({
+      type: 'DISTRIBUCION_OCUPACION',
+      title: 'Distribución de ocupación',
+      headers: ['Dimension', 'Categoria', 'Cargos', 'Ocupados', 'Vacantes', 'Puntos'],
+      rows: [
+        ['TOTAL', 'Total', 3, 2, 1, 9],
+        ['UNIDAD', 'Unidad A', 2, 1, 1, 5],
+        ['UNIDAD', 'Unidad B', 1, 1, 0, 4],
+      ],
+      limit: 1000,
+      generatedAt: '2026-11-26T12:00:00',
+    })
+  ),
+  http.get(endpoint('/reports/:reportId'), ({ params }) =>
+    HttpResponse.json({
+      type: String(params.reportId).toUpperCase(),
+      title: 'Movimientos de planta',
+      headers: ['Fecha', 'Cargo'],
+      rows: [['2024-01-02', 'Analista']],
+      limit: 1000,
+      generatedAt: '2026-11-26T12:00:00',
+    })
+  ),
+
   http.get(endpoint('/user/all'), () => jsonPage([])),
   http.post(endpoint('/user/create'), () => HttpResponse.json({ id: 5 })),
   http.put(endpoint('/user/update/:id'), () => HttpResponse.json({ id: 0 })),

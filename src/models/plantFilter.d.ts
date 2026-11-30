@@ -3,4 +3,5 @@ export interface PlantFilter  {
     department?: string,
     teacher?: string,
     namePosition?: string,
+    status?: string,
 }

@@ -4,7 +4,7 @@ import { useAppSelector } from "../hooks/store";
 import { Spinner } from "./ui/Spinner";
 
 export const RequireAuth = ({ allowedRoles, children }: { allowedRoles: string[]; children: React.ReactNode }) => {
-  const { roles, isAuthenticated, loading } = useAppSelector((state) => state.auth);
+  const { roles, isAuthenticated, loading, mustChangePassword } = useAppSelector((state) => state.auth);
   const location = useLocation();
 
   if (loading) {
@@ -19,6 +19,10 @@ export const RequireAuth = ({ allowedRoles, children }: { allowedRoles: string[]
         replace
       />
     );
+  }
+
+  if (mustChangePassword && location.pathname !== "/change") {
+    return <Navigate to="/change" replace />;
   }
 
   const hasAccess = roles?.some((role) => allowedRoles.includes(role));

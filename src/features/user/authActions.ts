@@ -5,6 +5,7 @@ export interface AuthCredentialsPayload {
   refreshToken?: string;
   user: string;
   roles: string[];
+  mustChangePassword?: boolean;
 }
 
 export const loginSuccess = createAction<AuthCredentialsPayload>('auth/loginSuccess');
@@ -13,6 +14,7 @@ export const credentialsUpdated = createAction<{
   accessToken: string;
   user?: string;
   roles?: string[];
+  mustChangePassword?: boolean;
 }>('auth/credentialsUpdated');
 export const resetPasswordChanged = createAction('auth/resetPasswordChanged');
 export const updateAccessToken = createAction<string>('auth/updateAccessToken');

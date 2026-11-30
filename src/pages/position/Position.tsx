@@ -125,6 +125,7 @@ export const Position = ({ mode }: { mode: "create" | "edit" }) => {
         .then(async (result) => {
           if (result.isConfirmed) {
             try {
+              console.log("Crear Cargo " + JSON.stringify(positionRequest));
               await dispatch(addPosition(positionRequest)).unwrap();
               toast.success("Cargo creado con éxito");
               navigate(-1);

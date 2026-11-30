@@ -11,6 +11,7 @@ import { downloadExcel } from "./download-excel";
 import { FaFileExcel } from "react-icons/fa";
 import { Spinner } from "../../components/ui/Spinner";
 import { Pagination } from "../../components/ui/Pagination";
+import { PlantStatus } from "../../constants/PlantStatus";
 
 export const PlantReport = () => {
   const filter: PlantFilter = {
@@ -18,6 +19,7 @@ export const PlantReport = () => {
     department: "",
     teacher: "",
     namePosition: "",
+    status: "",
   };
 
   const [search, setSearch] = useState(filter);
@@ -97,7 +99,7 @@ export const PlantReport = () => {
       </div>
 
       {/* ── Filtros ─────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-200">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-200">
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1 text-left">
             Agente
@@ -148,6 +150,23 @@ export const PlantReport = () => {
             ))}
           </Select>
         </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1 text-left">
+            Estado Planta
+          </label>
+          <Select
+            name="status"
+            value={search.status}
+            onChange={handleSelectChange}
+          >
+            <option value="">Todos los estados</option>
+            {(Object.entries(PlantStatus) as [string, string][]).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
 
       {error && <p className="text-sm text-red-500 mb-4">{error}</p>}
@@ -176,13 +195,19 @@ export const PlantReport = () => {
                 <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Carácter
                 </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Última Fecha
+                </th>
+                <th scope="col" className="px-6 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Último Motivo
+                </th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-gray-100 bg-white text-left">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center">
+                  <td colSpan={8} className="py-12 text-center">
                     <div className="flex justify-center items-center py-4">
                       <Spinner />
                     </div>
@@ -216,11 +241,19 @@ export const PlantReport = () => {
                     <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
                       {plant.characterplantID}
                     </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {plant.lastMovementDate ?? "-"}
+                    </td>
+
+                    <td className="px-6 py-4 text-left text-sm text-gray-700 whitespace-nowrap">
+                      {plant.lastMovementReason ?? "-"}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-sm text-gray-400">
+                  <td colSpan={8} className="py-12 text-center text-sm text-gray-400">
                     No se encontraron resultados
                   </td>
                 </tr>

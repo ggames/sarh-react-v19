@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { stringifyError } from "@/utils/errorMessage";
 import { PositionDto,  PositionWithId } from "../../models/position";
 import { addPosition, fetchPositionById, fetchPositions, fetchVacantPositions, fetchAvailablePositions, updatePosition, fetchOriginPositions, deletePosition } from "./positionThunk";
 import { StatusOfPosition } from "../../constants/StatusOfPosition";
@@ -12,6 +13,9 @@ import { StatusOfPosition } from "../../constants/StatusOfPosition";
    loading: boolean;
    error: string | null;   
 }
+
+const toErrorString = (payload: unknown): string | null =>
+  payload == null ? null : stringifyError(payload);
 
 const initialState: PositionState = {
    position: null,
@@ -41,7 +45,7 @@ export const positionSlice = createSlice({
 
       builder.addCase(fetchPositions.rejected, (state, action)=> {
          state.loading = false;
-         state.error = action.payload as string;
+         state.error = toErrorString(action.payload);
 
       });
       builder.addCase(fetchVacantPositions.pending, (state)=> {
@@ -54,7 +58,7 @@ export const positionSlice = createSlice({
       });
       builder.addCase(fetchVacantPositions.rejected, (state, action)=>{
         state.loading = false;
-        state.error = action.payload as string;
+        state.error = toErrorString(action.payload);
       });
 
       builder.addCase(fetchAvailablePositions.pending, (state)=> {
@@ -67,7 +71,7 @@ export const positionSlice = createSlice({
       });
       builder.addCase(fetchAvailablePositions.rejected, (state, action)=>{
         state.loading = false;
-        state.error = action.payload as string;
+        state.error = toErrorString(action.payload);
       });
 
       builder.addCase(fetchPositionById.pending, (state) => {
@@ -80,7 +84,7 @@ export const positionSlice = createSlice({
       });
       builder.addCase(fetchPositionById.rejected, (state, action)=>{
         state.loading = false;
-        state.error = action.payload as string;
+        state.error = toErrorString(action.payload);
       });
       builder.addCase(fetchOriginPositions.pending, (state) => {
         state.loading = true;
@@ -92,7 +96,7 @@ export const positionSlice = createSlice({
       });
       builder.addCase(fetchOriginPositions.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload as string; 
+        state.error = toErrorString(action.payload);
       });
 
       builder.addCase(addPosition.pending, (state) =>{
@@ -107,7 +111,7 @@ export const positionSlice = createSlice({
 
       builder.addCase(addPosition.rejected, (state, action)=>{
         state.loading = false;
-        state.error = action.payload as string;
+        state.error = toErrorString(action.payload);
       });
       builder.addCase(updatePosition.pending, (state) => {
         state.loading = true;
@@ -133,7 +137,7 @@ export const positionSlice = createSlice({
       });
       builder.addCase(updatePosition.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload as string;
+        state.error = toErrorString(action.payload);
       });
       builder.addCase(deletePosition.pending, (state) => {
         state.loading = true;
@@ -152,7 +156,7 @@ export const positionSlice = createSlice({
       });
       builder.addCase(deletePosition.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload as string;
+        state.error = toErrorString(action.payload);
       });
     }
 

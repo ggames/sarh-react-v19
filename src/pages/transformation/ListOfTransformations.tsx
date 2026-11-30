@@ -1,15 +1,16 @@
 import { useEffect, useState, useMemo } from "react";
 import { RootState } from "../../features";
 import { useAppDispatch, useAppSelector } from "../../hooks/store";
-import { fetchTransformations, deleteTransformation } from "../../features/transformation/transformationThunk";
+import { fetchTransformations, deleteTransformation, downloadTransformationPdf } from "../../features/transformation/transformationThunk";
 import { Link } from "react-router-dom";
-import { FaPlus } from "react-icons/fa";
+import { FaFilePdf, FaPlus } from "react-icons/fa";
 import { AsyncView } from "@/components/ui/AsyncView";
 import { fromLegacyAsync } from "@/types/AsyncState";
 import { LuTrash2 } from "react-icons/lu";
 import { Pagination } from "../../components/ui/Pagination";
 import Swal from "sweetalert2";
 import Button from '@/components/ui/Button';
+import { toast } from "react-toastify";
 
 export const ListOfTransformations = () => {
   const dispatch = useAppDispatch();
@@ -36,6 +37,16 @@ export const ListOfTransformations = () => {
 
     if (result.isConfirmed) {
       await dispatch(deleteTransformation(id));
+    }
+  };
+
+  const handleDownloadPdf = async (id: number) => {
+    try {
+      await dispatch(downloadTransformationPdf(id)).unwrap();
+      toast.success("PDF de la resolución descargado");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudo descargar el PDF";
+      toast.error(message);
     }
   };
 
@@ -172,6 +183,16 @@ export const ListOfTransformations = () => {
 
                     <td className="px-6 py-4 text-center whitespace-nowrap">
                       <div className="inline-flex items-center justify-center gap-2 text-gray-600">
+                        {transformation.hasPdf && (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadPdf(transformation.id)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition-colors cursor-pointer"
+                            title="Descargar PDF de la resolución"
+                          >
+                            <FaFilePdf size={18} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDelete(transformation.id)}

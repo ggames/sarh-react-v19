@@ -25,19 +25,26 @@ export interface PlantPositionRequest {
   characterplantID: string | undefined;
   currentStatusID: string | undefined;
   dateFrom: string;
-  dateTo: string;
+  dateTo?: string;
+  licenseDate?: string;
+  suspensionDate?: string;
   reasonForMovement: string;
 }
 
 export interface PlantOfPositionDto {
   id: number;
+  positionId: number;
   currentStatusID: string;
+  statusName?: string;
   characterplantID: string;
   nameSubUnit: string;
   firstname: string;
   lastname: string;
   document: string;
   namePosition: string;
+  pointsAvailable?: number;
+  lastMovementDate?: string;
+  lastMovementReason?: string;
 }
 
 

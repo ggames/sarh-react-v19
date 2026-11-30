@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { addPlantPosition } from "../../../features/plant/plantPositionThunk";
 import { useAppDispatch } from "../../../hooks/store";
-import { PlantPositionRequest } from "../../../models/plant-position";
+import { toPlantPositionRequest } from "../../../domain/plant/plantPosition";
 import {
   plantPositionCreateDefaults,
   plantPositionCreateSchema,
@@ -23,17 +23,9 @@ export const usePlantPositionCreateForm = (
   });
 
   const onSubmit = async (data: PlantPositionCreateForm) => {
-    const plantPosition: PlantPositionRequest = {
-      id: 0,
-      positionId: data.position.id,
-      agentId: data.agent.id,
-      organizationalSubUnit: data.organizationalSubUnit,
-      characterplantID: data.characterPlant,
-      currentStatusID: data.currentStatus,
-      dateFrom: data.dateFrom,
-      dateTo: data.dateTo ?? "",
-      reasonForMovement: data.reasonForMovement,
-    };
+    const plantPosition = toPlantPositionRequest(data);
+
+    console.log("Valor de planta ", JSON.stringify(plantPosition));
 
     try {
       await dispatch(addPlantPosition(plantPosition)).unwrap();

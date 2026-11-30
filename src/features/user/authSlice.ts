@@ -28,6 +28,7 @@ interface AuthState {
   error: string | null;
   message: string;
   passwordChanged: boolean;
+  mustChangePassword: boolean;
 }
 
 const initialState: AuthState = {
@@ -39,6 +40,7 @@ const initialState: AuthState = {
   loading: true,
   message: "",
   passwordChanged: false,
+  mustChangePassword: false,
   error: null,
 };
 
@@ -48,12 +50,13 @@ const authSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder.addCase(loginSuccess, (state, action) => {
-      const { accessToken, user, roles } = action.payload;
+      const { accessToken, user, roles, mustChangePassword } = action.payload;
       state.accessToken = accessToken;
       state.refreshToken = null;
       state.isAuthenticated = true;
       state.user = user;
       state.roles = roles ?? [];
+      state.mustChangePassword = mustChangePassword ?? false;
     });
     builder.addCase(logout, (state) => {
       state.accessToken = null;
@@ -61,14 +64,17 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       state.user = null;
       state.roles = [];
+      state.loading = false;
       state.error = null;
       state.message = "";
       state.passwordChanged = false;
+      state.mustChangePassword = false;
     });
     builder.addCase(credentialsUpdated, (state, action) => {
       state.accessToken = action.payload.accessToken;
       if (action.payload.user) state.user = action.payload.user;
       if (action.payload.roles) state.roles = action.payload.roles;
+      state.mustChangePassword = action.payload.mustChangePassword ?? false;
       state.isAuthenticated = true;
     });
     builder.addCase(resetPasswordChanged, (state) => {
@@ -91,6 +97,7 @@ const authSlice = createSlice({
       state.accessToken = action.payload.accessToken;
       if (action.payload.user) state.user = action.payload.user;
       if (action.payload.roles) state.roles = action.payload.roles;
+      state.mustChangePassword = action.payload.mustChangePassword ?? false;
       state.isAuthenticated = true;
     });
     builder.addCase(bootstrapAuth.rejected, (state) => {
@@ -114,6 +121,8 @@ const authSlice = createSlice({
       state.roles = action.payload.roles ?? [];
       state.accessToken = action.payload.accessToken;
       state.refreshToken = null;
+      state.mustChangePassword = action.payload.mustChangePassword ?? false;
+      state.passwordChanged = false;
     });
     builder.addCase(loginUser.rejected, (state, action) => {
       state.loading = false;

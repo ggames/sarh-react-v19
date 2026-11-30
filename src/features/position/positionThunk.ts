@@ -36,7 +36,7 @@ export const fetchPositions = createAsyncThunk(
       const { data } = await axiosWithAuth.get<PositionDto[]>("/position/all", ...abortArgs(signal));
       return data;
     } catch (error) {
-      return rejectWithValue(error);
+      return rejectWithValue(stringifyError(error));
     }
   },
   { condition: (_, { getState }) => !hasPendingOperation(getState, "position/fetchAll") }
@@ -52,7 +52,7 @@ export const fetchVacantPositions = createAsyncThunk(
       );
       return data;
     } catch (error) {
-      return rejectWithValue(error);
+      return rejectWithValue(stringifyError(error));
     }
   },
   { condition: (_, { getState }) => !hasPendingOperation(getState, "position/fetchVacant") }
@@ -68,7 +68,7 @@ export const fetchAvailablePositions = createAsyncThunk(
       );
       return data;
     } catch (error) {
-      return rejectWithValue(error);
+      return rejectWithValue(stringifyError(error));
     }
   },
   { condition: (_, { getState }) => !hasPendingOperation(getState, "position/fetchAvailable") }

@@ -13,7 +13,12 @@ import { Label } from "../../components/ui/Label";
 
 import { Select } from "../../components/ui/Select";
 import { PlantStatus } from "../../constants/PlantStatus";
-import { computeAvailablePoints } from "../../domain/plant/plantPosition";
+import {
+  computeAvailablePoints,
+  toCharacterPlantApi,
+  toPlantStatusApi,
+  toPlantStatusForm,
+} from "../../domain/plant/plantPosition";
 import { fetchPlantsOfPositionById, updatePlantPosition } from "../../features/plant/plantPositionThunk";
 import { PlantPositionRequest } from "../../models/plant-position";
 import { fetchPlantHistoryLast, fetchPlantHistoryList } from "../../features/planthistory/PlantHistoryThunk";
@@ -32,6 +37,8 @@ interface PlantEditableFields {
   currentStatusID?: string;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
+  licenseDate?: string | undefined;
+  suspensionDate?: string | undefined;
 }
 
 export const PlantPositionUpdate = () => {
@@ -52,7 +59,9 @@ export const PlantPositionUpdate = () => {
     characterPlantID: undefined,
     currentStatusID: undefined,
     dateFrom: '',
-    dateTo: ''
+    dateTo: '',
+    licenseDate: '',
+    suspensionDate: ''
   });
 
   const [page, setPage] = useState(1);
@@ -63,6 +72,29 @@ export const PlantPositionUpdate = () => {
     const start = (page - 1) * pageSize;
     return plantHistories.slice(start, start + pageSize);
   }, [plantHistories, page, pageSize]);
+
+  const requiresCese =
+    values.currentStatusID === PlantStatus.FINALIZADO ||
+    values.currentStatusID === PlantStatus.RENUNCIA;
+  const requiresLicense =
+    values.currentStatusID === PlantStatus.LICENCIA_TRANSITORIA;
+  const requiresSuspension =
+    values.currentStatusID === PlantStatus.SUSPENDIDO;
+  const estadoHistorial = toPlantStatusForm(plantHistory?.plantStatus);
+  const esReincorporacion =
+    values.currentStatusID === PlantStatus.ACTIVO &&
+    (estadoHistorial === PlantStatus.LICENCIA_TRANSITORIA ||
+      estadoHistorial === PlantStatus.SUSPENDIDO);
+  const licenseOutOfRange = Boolean(
+    values.licenseDate &&
+      (values.licenseDate < (values.dateFrom ?? "") ||
+        (values.dateTo && values.licenseDate > values.dateTo))
+  );
+  const suspensionOutOfRange = Boolean(
+    values.suspensionDate &&
+      (values.suspensionDate < (values.dateFrom ?? "") ||
+        (values.dateTo && values.suspensionDate > values.dateTo))
+  );
 
   // Load plant data
   useEffect(() => {
@@ -76,6 +108,14 @@ export const PlantPositionUpdate = () => {
   // Populate form values when plant data loads
   useEffect(() => {
     if (!plant) return;
+    const estadoPlanta = toPlantStatusForm(plant.currentStatusID);
+    const estadoHistorialActual = toPlantStatusForm(plantHistory?.plantStatus);
+    const esLicencia =
+      estadoPlanta === PlantStatus.LICENCIA_TRANSITORIA ||
+      estadoHistorialActual === PlantStatus.LICENCIA_TRANSITORIA;
+    const esSuspension =
+      estadoPlanta === PlantStatus.SUSPENDIDO ||
+      estadoHistorialActual === PlantStatus.SUSPENDIDO;
     if (plantHistory && plantHistory?.dateTo == undefined) {
       setValues({
         id: plant.id,
@@ -83,38 +123,65 @@ export const PlantPositionUpdate = () => {
         agentId: plant.agent.id,
         organizationalSubUnitId: plant.organizationalSubUnit.id,
         characterPlantID: plant.characterplantID,
-        currentStatusID: plantHistory.plantStatus,
+        currentStatusID: estadoHistorialActual,
         dateFrom: plantHistory.dateFrom,
         dateTo: plantHistory.dateTo,
+        licenseDate: esLicencia ? plantHistory.dateFrom : '',
+        suspensionDate: esSuspension ? plantHistory.dateFrom : '',
       });
     } else {
       setValues({
-        id: 0,
+        id: plant.id,
         positionId: plant.position.id,
         agentId: plant.agent.id,
         organizationalSubUnitId: plant.organizationalSubUnit.id,
         characterPlantID: plant.characterplantID,
-        currentStatusID: plant.currentStatusID,
+        currentStatusID: estadoPlanta,
         dateFrom: '',
         dateTo: '',
+        licenseDate: '',
+        suspensionDate: '',
       });
     }
   }, [plant, plantHistory, setValues]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (requiresCese && !values.dateTo) {
+      toast.error("La fecha de cese es obligatoria para la baja definitiva");
+      return;
+    }
+    if (requiresLicense && !values.licenseDate) {
+      toast.error("La fecha de licencia transitoria es obligatoria");
+      return;
+    }
+    if (requiresSuspension && !values.suspensionDate) {
+      toast.error("La fecha de suspensión es obligatoria");
+      return;
+    }
+    if (licenseOutOfRange) {
+      toast.error("La licencia transitoria debe estar dentro del periodo de la designación");
+      return;
+    }
+    if (suspensionOutOfRange) {
+      toast.error("La suspensión debe estar dentro del periodo de la designación");
+      return;
+    }
     const data = values;
     const updatePlant: PlantPositionRequest = {
       positionId: data.positionId,
       agentId: data.agentId,
       organizationalSubUnit: plant?.organizationalSubUnit.id || 0,
-      characterplantID: typeof data.characterPlantID === "string" ? data.characterPlantID : "",
-      currentStatusID: typeof data.currentStatusID === "string" ? data.currentStatusID : "",
+      characterplantID: toCharacterPlantApi(data.characterPlantID),
+      currentStatusID: toPlantStatusApi(data.currentStatusID),
       dateFrom: data.dateFrom ?? '',
-      dateTo: data.dateTo ?? '',
+      dateTo: data.dateTo?.trim() || undefined,
+      licenseDate: data.licenseDate?.trim() || undefined,
+      suspensionDate: data.suspensionDate?.trim() || undefined,
       id: data.id,
       reasonForMovement: "",
     };
+    console.log("Planta Update " + JSON.stringify(updatePlant));
     try {
       await dispatch(updatePlantPosition({ plantId: data.id, plantPositionRequest: updatePlant })).unwrap();
       toast.success("Planta de cargo actualizada con éxito");
@@ -209,12 +276,32 @@ export const PlantPositionUpdate = () => {
         </h5>
         <div className="grid grid-cols-3 mb-3 gap-4">
           <div>
-            <Label htmlFor="dateFrom">Fecha Desde</Label>
+            <Label htmlFor="dateFrom">
+              {esReincorporacion ? "Fecha Reactivación" : "Fecha Desde"}
+            </Label>
             <Input type="date" name="dateFrom" value={values.dateFrom} onChange={handleChange} className="outline-green-600" />
           </div>
           <div>
-            <Label htmlFor="dateTo">Fecha Hasta</Label>
+            <Label htmlFor="dateTo">Fecha Cese{requiresCese ? " *" : ""}</Label>
             <Input type="date" name="dateTo" value={values.dateTo} onChange={handleChange} className="outline-green-600" />
+          </div>
+          <div>
+            <Label htmlFor="licenseDate">
+              Fecha Licencia Transitoria{requiresLicense ? " *" : ""}
+            </Label>
+            <Input type="date" name="licenseDate" value={values.licenseDate} onChange={handleChange} className="outline-green-600" />
+            {licenseOutOfRange && (
+              <p className="text-red-500">La licencia debe estar dentro del periodo</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="suspensionDate">
+              Fecha de Suspensión{requiresSuspension ? " *" : ""}
+            </Label>
+            <Input type="date" name="suspensionDate" value={values.suspensionDate} onChange={handleChange} className="outline-green-600" />
+            {suspensionOutOfRange && (
+              <p className="text-red-500">La suspensión debe estar dentro del periodo</p>
+            )}
           </div>
           <div>
             <Label htmlFor="movementForReason">Estado Planta</Label>

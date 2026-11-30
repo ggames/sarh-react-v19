@@ -56,6 +56,7 @@ describe('authReducer - comportamiento actual', () => {
       error: null,
       message: '',
       passwordChanged: false,
+      mustChangePassword: false,
     });
   });
 
@@ -71,6 +72,23 @@ describe('authReducer - comportamiento actual', () => {
       isAuthenticated: true,
       refreshToken: null,
     });
+  });
+
+  it('loginUser.fulfilled conserva el estado de cambio de contraseña obligatorio', () => {
+    const state = authReducer(
+      undefined,
+      loginUser.fulfilled(
+        {
+          accessToken: 't-pending',
+          username: 'juan',
+          roles: ['ROLE_USER'],
+          mustChangePassword: true,
+        },
+        'request-id',
+        { username: 'juan', password: 'secreto' }
+      )
+    );
+    expect(state.mustChangePassword).toBe(true);
   });
 
   it('credentialsUpdated conserva usuario y roles cuando el evento no los trae', () => {
@@ -106,6 +124,7 @@ describe('authReducer - comportamiento actual', () => {
       user: null,
       roles: [],
       isAuthenticated: false,
+      loading: false,
       error: null,
       message: '',
       passwordChanged: false,

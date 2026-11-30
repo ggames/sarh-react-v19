@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { AxiosError } from 'axios';
+import axiosWithAuth from '@/api/api.axios';
+import operationsReducer from '@/features/operations/operationsSlice';
+import positionReducer from '@/features/position/positionSlice';
+import { fetchAvailablePositions } from '@/features/position/positionThunk';
 import {
   plantPositionCreateDefaults,
   plantPositionCreateSchema,
@@ -13,6 +19,10 @@ const validForm = {
 };
 
 describe('formulario de planta de cargo', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('acepta el payload válido con valores legibles del enum', () => {
     const parsed = plantPositionCreateSchema.safeParse(validForm);
 
@@ -30,5 +40,44 @@ describe('formulario de planta de cargo', () => {
     expect(
       plantPositionCreateSchema.safeParse({ ...validForm, position: { ...validForm.position, id: 0 } }).success
     ).toBe(false);
+  });
+
+  it('rechaza una baja definitiva sin fecha de cese', () => {
+    expect(
+      plantPositionCreateSchema.safeParse({
+        ...validForm,
+        currentStatus: 'Renuncia',
+      }).success
+    ).toBe(false);
+  });
+
+  it('rechaza una suspensión sin fecha de licencia transitoria', () => {
+    expect(
+      plantPositionCreateSchema.safeParse({
+        ...validForm,
+        currentStatus: 'Suspendido',
+      }).success
+    ).toBe(false);
+  });
+
+  it('guarda errores de red como string en positions.error', async () => {
+    const error = new AxiosError('Request failed with status code 403');
+    Object.assign(error, {
+      response: { status: 403, data: { message: 'Acceso denegado' } },
+    });
+    vi.spyOn(axiosWithAuth, 'get').mockRejectedValueOnce(error);
+
+    const store = configureStore({
+      reducer: {
+        positions: positionReducer,
+        operations: operationsReducer,
+      },
+    });
+
+    await store.dispatch(fetchAvailablePositions());
+
+    expect(store.getState().positions.error).toBe(
+      'AxiosError: Request failed with status code 403'
+    );
   });
 });

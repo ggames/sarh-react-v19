@@ -4,7 +4,6 @@ import { UserResponse, UserWithId } from "../../models/user";
 import { registerUser, updateRegisterUser } from "../../services/userService";
 import { fetchAllUsers, fetchUserById, deleteUser } from "./userThunk";
 import { setUserData, setUserPhoto } from "./userActions";
-import { getStoredPhotoUrl } from "../../utilities/photoStorage";
 
 export { setUserData, setUserPhoto } from "./userActions";
 
@@ -23,7 +22,7 @@ const initialState: UserState = {
     users: [],
     user: null,
     userUpdate: null,
-    photoUrl: getStoredPhotoUrl(),
+    photoUrl: null,
     loading: false,
     error: null
 }

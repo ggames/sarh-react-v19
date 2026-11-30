@@ -1,23 +1,14 @@
 import React from 'react';
 import "./index.css";
-import { lazy, Suspense } from "react";
-import { Route, Routes } from 'react-router-dom';
+import { Suspense } from "react";
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
+import { useAppSelector } from './hooks/store';
 import Layout from "./components/Layout";
 import { RequireAuth } from "./components/RequireAuth";
 import { ToastContainer } from "react-toastify";
 import { routes } from "./routes/routeConfig";
 import { Spinner } from "./components/ui/Spinner";
-
-const Login = lazy(() =>
-  import("./pages/Login/Login").then((m) => ({ default: m.Login }))
-);
-const Unauthorized = lazy(() =>
-  import("./components/Unauthorized").then((m) => ({ default: m.Unauthorized }))
-);
-const PageNotFound = lazy(() =>
-  import("./components/PageNotFound").then((m) => ({ default: m.PageNotFound }))
-);
 
 const PageFallback = () => (
   <div className="flex justify-center items-center py-20 min-h-[300px]">
@@ -26,11 +17,21 @@ const PageFallback = () => (
 );
 
 function App() {
+  const location = useLocation();
+  const { isAuthenticated, loading } = useAppSelector((state) => state.auth);
+
+  // BrowserRouter normaliza la URL base a '/', pero una URL base sin barra
+  // puede llegar como pathname vacío en algunos hosts/routers de prueba.
+  if (!location.pathname || location.pathname === '') {
+    if (loading) return <PageFallback />;
+    return <Navigate to={isAuthenticated ? '/' : '/login'} replace />;
+  }
+
   return (
     <>
       <Suspense fallback={<PageFallback />}>
         <Routes>
-          {/* Rutas generadas dinámicamente */}
+          {/* Rutas generadas dinámicamente desde routeConfig.ts */}
           {routes.map((route) => {
             const Component = route.element;
             let element = <Component />;
@@ -46,11 +47,6 @@ function App() {
             }
             return <Route key={route.path} path={route.path} element={element} />;
           })}
-          <Route path="/login" element={<Login />} />
-          <Route path="unauthorized" element={<Unauthorized />} />
-
-/* Legacy route groups removed – routes are now generated from routeConfig.ts */
-          <Route path="*" element={<PageNotFound />} />
         </Routes>
       </Suspense>
       <ToastContainer position="top-right" autoClose={3000} />

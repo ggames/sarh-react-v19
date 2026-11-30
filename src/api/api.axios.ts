@@ -128,6 +128,8 @@ export const refreshAccessToken = (): Promise<RefreshedCredentials> => {
         accessToken: response.data?.accessToken ?? response.data?.token,
         user: response.data?.user ?? response.data?.username,
         roles: response.data?.roles,
+        mustChangePassword: response.data?.mustChangePassword ?? false,
+        status: response.data?.status,
       });
 
       setTokens({ accessToken: credentials.accessToken });

@@ -25,6 +25,7 @@ export default function Transformation() {
     resolutionYear: string;
     date: string | undefined;
     reason: string;
+    pdfFile?: FileList;
   }
 
   const { register, handleSubmit } = useForm<TransformationFields>();
@@ -51,6 +52,7 @@ export default function Transformation() {
           resolutionNumber,
           date: data.date,
           reason: data.reason,
+          pdfFile: data.pdfFile?.[0],
         })
       ).unwrap();
 
@@ -111,6 +113,17 @@ export default function Transformation() {
             <TextArea
               {...register("reason")}
               className="shadow-sm bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-cyan-600 focus:border-cyan-600 block w-full p-2.5"
+            />
+          </div>
+
+          <div className="mt-6">
+            <Label htmlFor="pdfFile">PDF de la resolución (creación o supresión de cargos)</Label>
+            <input
+              id="pdfFile"
+              type="file"
+              accept="application/pdf,.pdf"
+              {...register("pdfFile")}
+              className="mt-1 block w-full text-sm text-gray-700 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
             />
           </div>
 

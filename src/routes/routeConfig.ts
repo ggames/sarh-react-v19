@@ -21,6 +21,7 @@ const StaffingPlans = lazy(() => import('@/pages/plant/StaffingPlans').then(m =>
 const PlantPositionCreate = lazy(() => import('@/pages/plant/PlantPositionCreate').then(m => ({ default: m.PlantPositionCreate })));
 const PlantPositionUpdate = lazy(() => import('@/pages/plant/PlantPositionUpdate').then(m => ({ default: m.PlantPositionUpdate })));
 const PlantReport = lazy(() => import('@/pages/plant-report/plant-report').then(m => ({ default: m.PlantReport })));
+const ReportPage = lazy(() => import('@/pages/reports/ReportPage').then(m => ({ default: m.ReportPage })));
 
 // Agentes
 const ListOfAgents = lazy(() => import('@/pages/agent/ListOfAgents').then(m => ({ default: m.ListOfAgents })));
@@ -79,6 +80,7 @@ export const routes: AppRoute[] = [
   { path: '/plantas', element: StaffingPlans, allowedRoles: [Roles.ROLE_ONLY_CONSULT, Roles.ROLE_ADMIN, Roles.ROLE_USER], layout: true },
   { path: '/transformaciones', element: ListOfTransformations, allowedRoles: [Roles.ROLE_ONLY_CONSULT, Roles.ROLE_ADMIN, Roles.ROLE_USER], layout: true },
   { path: '/reporte-plantas', element: PlantReport, allowedRoles: [Roles.ROLE_ONLY_CONSULT, Roles.ROLE_ADMIN, Roles.ROLE_USER], layout: true },
+  { path: '/informes/:reportId', element: ReportPage, allowedRoles: [Roles.ROLE_ONLY_CONSULT, Roles.ROLE_ADMIN, Roles.ROLE_USER], layout: true },
   { path: '/change', element: RestartPassword, allowedRoles: [Roles.ROLE_ONLY_CONSULT, Roles.ROLE_ADMIN, Roles.ROLE_USER], layout: true },
 
   // Group 2 – consult & admin only

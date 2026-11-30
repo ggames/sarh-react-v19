@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Roles } from "../../constants/Roles";
+import { ApiRoles } from "../../constants/Roles";
 import { validatePassword } from "../../utilities/passwordValidator";
 
 export const registerSchema = z
@@ -13,7 +13,7 @@ export const registerSchema = z
     email: z.string().trim().email().max(254),
     password: z.string().min(1),
     confirmPassword: z.string(),
-    roles: z.array(z.nativeEnum(Roles)).min(1),
+    roles: z.array(z.nativeEnum(ApiRoles)).min(1),
   })
   .superRefine((value, ctx) => {
     if (value.password !== value.confirmPassword) {

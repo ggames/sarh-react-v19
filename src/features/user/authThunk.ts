@@ -1,5 +1,9 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
-import { publicClient, normalizeApiError, refreshAccessToken } from "@/api/api.axios";
+import axiosWithAuth, {
+  publicClient,
+  normalizeApiError,
+  refreshAccessToken,
+} from "@/api/api.axios";
 import { queryClient } from "@/api/queryClient";
 import { logoutUser } from "@/services/userService";
 import { logout as logoutAction } from "./authActions";
@@ -17,6 +21,8 @@ interface LoginResponse {
   roles: string[];
   user?: string;
   refreshToken?: string;
+  mustChangePassword?: boolean;
+  status?: string | boolean;
 }
 
 export const bootstrapAuth = createAsyncThunk(
@@ -54,11 +60,12 @@ export const changePasswordThunk = createAsyncThunk(
   "auth/changePassword",
   async (changePass: ChangePasswordPayload, { rejectWithValue, signal }) => {
     try {
-      const result = await publicClient.post<{ message: string }>(
+      const result = await axiosWithAuth.post<{ message: string }>(
         "/auth/change",
         changePass,
         ...abortArgs(signal)
       );
+      await refreshAccessToken();
       return result.data;
     } catch (error) {
       const { message } = normalizeApiError(error);
@@ -93,13 +100,15 @@ export const resetPasswordThunk = createAsyncThunk(
 );
 
 export const logoutSession = createAsyncThunk("auth/logoutSession", async (_, { dispatch }) => {
+  // Limpiar la sesión antes de la llamada de red: si el backend tarda o falla,
+  // la UI ya debe considerar al usuario deslogueado y navegar a /login.
+  dispatch(logoutAction());
+  queryClient.clear();
+  window.dispatchEvent(new CustomEvent("auth:logout"));
+
   try {
     await logoutUser();
   } catch {
     return;
-  } finally {
-    dispatch(logoutAction());
-    queryClient.clear();
-    window.dispatchEvent(new CustomEvent("auth:logout"));
   }
 });

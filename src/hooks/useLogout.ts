@@ -7,8 +7,10 @@ export const useLogout = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  return useCallback(async () => {
-    await dispatch(logoutSession());
+  return useCallback(() => {
+    // logoutSession limpia Redux de forma síncrona; navegamos de inmediato para
+    // no quedar esperando una respuesta de red (o un timeout) antes del redirect.
+    void dispatch(logoutSession());
     navigate("/login", { replace: true });
   }, [dispatch, navigate]);
 };
