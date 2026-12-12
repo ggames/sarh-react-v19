@@ -35,8 +35,7 @@ jobs:
 
       - name: Build project
         run: npm run build --if-present
-        env:
-          VITE_API_URL: /api
+      
 
       - name: Run tests
         run: npm test
