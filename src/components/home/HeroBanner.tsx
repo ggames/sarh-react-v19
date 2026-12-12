@@ -2,6 +2,7 @@ interface HeroBannerProps {
   displayName: string;
 }
 
+
 export const HeroBanner = ({ displayName }: HeroBannerProps) => (
   <div
     style={{
