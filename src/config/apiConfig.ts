@@ -8,7 +8,10 @@ export const assertSecureApiConfig = (): void => {
     throw new Error("[SARH] VITE_API_URL es obligatoria en producción");
   }
 
-  if (new URL(apiUrl).protocol !== "https:") {
+  const parsedUrl = new URL(apiUrl, window.location.origin);
+
+
+  if (parsedUrl.protocol !== "https:") {
     throw new Error("[SARH] VITE_API_URL debe ser HTTPS en producción");
   }
 };
