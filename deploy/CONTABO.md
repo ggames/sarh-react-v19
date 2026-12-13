@@ -558,32 +558,220 @@ crontab -e
 
 ---
 
-## 11. HTTPS (opcional)
+## 11. Dominio propio (cuando te lo asignen)
 
-Sin dominio se puede usar `sslip.io`, que resuelve la IP embebida en el nombre:
+Hasta acá el sitio funciona por IP y HTTP. Cuando te asignen un dominio, esta
+sección lo deja en HTTPS con certificado renovable. Todo se hace sobre el nginx
+existente: **no hay que tocar el compose ni reconstruir imágenes**.
+
+> Dato importante: el frontend llama a la API con `VITE_API_URL=/api` (ruta
+> relativa). Por eso cambiar de IP a dominio **no requiere rebuild**: el
+> navegador pide `/api/...` al mismo origen que sirvió el HTML, sea IP o dominio.
+> Si en algún momento alguien pone `VITE_API_URL=https://dominio.com/api`,
+> vuelve el problema de CORS. Dejalo siempre en `/api`.
+
+### 11.1 Registros DNS
+
+En el panel de tu proveedor de dominio, con TTL bajo (300s) mientras probás:
+
+| Tipo | Nombre | Valor | TTL |
+|---|---|---|---|
+| `A` | `@` | `77.216.150.207` | 300 |
+| `A` | `www` | `77.216.150.207` | 300 |
+
+`www` puede ser un `CNAME` apuntando a `@` (o al dominio raíz) en lugar de una
+`A`. Elegí una de las dos formas, no ambas.
+
+Verificar propagación **desde el VPS** (no desde tu PC, que puede tener caché):
+
+```bash
+dig +short dominio.com
+dig +short www.dominio.com
+# ambos deben devolver 77.216.150.207
+```
+
+Si `dig` devuelve vacío, esperá. Los cambios de DNS pueden tardar de minutos a
+un par de horas. No sigas con el certificado hasta que resuelva: Let's Encrypt
+valida contra el DNS público y falla si el nombre no apunta al VPS.
+
+### 11.2 Firewall y puerto 443
+
+```bash
+ufw allow 443/tcp
+ufw status
+```
+
+Y abrí `443` también en el firewall del panel de Contabo si está activo. Sin eso,
+`certbot` valida por 80 pero el sitio no responde en HTTPS.
+
+### 11.3 nginx: poner el dominio
+
+En `/etc/nginx/sites-available/sarh.conf`, cambiá solo la línea `server_name`:
+
+```nginx
+server {
+    listen 80 default_server;
+    server_name dominio.com www.dominio.com;   # antes: _
+    ...
+```
+
+Dejá `default_server`: así la IP sigue respondiendo (útil como respaldo y para
+los healthchecks). Los `location` no cambian.
+
+```bash
+nginx -t && systemctl reload nginx
+curl -sS -o /dev/null -w "%{http_code}\n" -H "Host: dominio.com" http://127.0.0.1/
+```
+
+Debe dar `200`. Si da otro sitio, revisá que no quede
+`/etc/nginx/sites-enabled/default` activo.
+
+### 11.4 Certificado (Let's Encrypt)
+
+```bash
+apt install -y certbot python3-certbot-nginx
+
+certbot --nginx \
+  -d dominio.com -d www.dominio.com \
+  --redirect --agree-tos --no-eff-email \
+  -m admin@dominio.com
+```
+
+Qué hace:
+
+- Obtiene el certificado por HTTP-01 (por eso el 80 tiene que estar abierto).
+- **Edita el archivo de nginx** agregando el bloque `listen 443 ssl` y los paths
+  del certificado.
+- `--redirect` agrega el `return 301 https://...` desde HTTP.
+
+Verificar que quedó:
+
+```bash
+nginx -T 2>/dev/null | grep -E 'listen 443|ssl_certificate |server_name'
+```
+
+### 11.5 Cambios en `.env` (obligatorios)
+
+Ahora el sitio es HTTPS, así que las cookies vuelven a ser `Secure` y CORS debe
+incluir el dominio:
+
+```bash
+cd /opt/sarh
+sed -i 's/^AUTH_REFRESH_COOKIE_SECURE=.*/AUTH_REFRESH_COOKIE_SECURE=true/' .env
+sed -i 's#^CORS_ALLOWED_ORIGINS=.*#CORS_ALLOWED_ORIGINS=https://dominio.com,https://www.dominio.com#' .env
+grep -E 'AUTH_REFRESH_COOKIE_SECURE|CORS_ALLOWED_ORIGINS' .env
+```
+
+```bash
+docker compose up -d --force-recreate backend
+```
+
+Durante la transición (si alguien sigue entrando por IP), podés listar ambos:
+
+```properties
+CORS_ALLOWED_ORIGINS=http://77.216.150.207,https://dominio.com,https://www.dominio.com
+```
+
+> Si no cambiás `AUTH_REFRESH_COOKIE_SECURE=true` no pasa nada malo: la cookie
+> sigue funcionando por HTTP y por HTTPS. Pero pierdes la protección de que el
+> navegador no la envíe por canales inseguros.
+
+### 11.6 Verificación
+
+```bash
+# 1. HTTP redirige a HTTPS
+curl -sSI http://dominio.com | grep -E 'HTTP/|location'
+
+# 2. HTTPS responde
+curl -sS -o /dev/null -w "site https : %{http_code}\n" https://dominio.com/
+
+# 3. API por HTTPS (debe seguir dando 204)
+curl -sS -o /dev/null -w "csrf https : %{http_code}\n" https://dominio.com/api/auth/csrf
+
+# 4. Certificado: emisor, fechas y nombre
+openssl s_client -connect dominio.com:443 -servername dominio.com </dev/null 2>/dev/null \
+  | openssl x509 -noout -issuer -dates -subject
+
+# 5. Cadena completa (sin errores)
+curl -sS -o /dev/null -w "%{http_code}\n" --tlsv1.2 https://dominio.com/
+```
+
+En el navegador: candado verde, login, y en DevTools → Cookies el
+`refreshToken` debe tener ahora **`Secure` marcado** y `Path=/api/auth`.
+
+### 11.7 Renovación automática
+
+Certbot instala un timer de systemd. Confirmar:
+
+```bash
+systemctl list-timers | grep certbot
+certbot renew --dry-run
+```
+
+El `--dry-run` simula la renovación sin consumir cuota. Si falla, el certificado
+vence a los 90 días y el sitio queda con error de TLS.
+
+### 11.8 Opcional: forzar el dominio sobre la IP
+
+Si querés que la IP redirija al dominio, agregá un bloque **antes** del server
+existente:
+
+```nginx
+server {
+    listen 80;
+    server_name 77.216.150.207;
+    return 301 https://dominio.com$request_uri;
+}
+```
+
+Cuidado: si ese bloque queda como `default_server`, certbot puede fallar la
+validación. Dejá el `default_server` en el bloque del dominio.
+
+### 11.9 Opcional: canonicalizar `www`
+
+Para que `www.dominio.com` redirija a `dominio.com` (o al revés):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name www.dominio.com;
+
+    ssl_certificate     /etc/letsencrypt/live/dominio.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/dominio.com/privkey.pem;
+
+    return 301 https://dominio.com$request_uri;
+}
+```
+
+### 11.10 Si usás Cloudflare
+
+- El dominio debe estar en modo **DNS only (nube gris)** mientras corre
+  `certbot`, o la validación HTTP-01 falla.
+- Si activás el proxy (nube naranja), el modo SSL/TLS debe ser
+  **Full (strict)**. Con **Flexible** el origen redirige a HTTPS y Cloudflare
+  vuelve a pedir por HTTP → *redirect loop*.
+- Con proxy activo, renová con DNS-01 o usá un **Origin Certificate** de
+  Cloudflare en lugar de Let's Encrypt.
+
+### 11.11 Mientras no tengas dominio: `sslip.io`
+
+`sslip.io` resuelve cualquier nombre con la IP embebida, sin registrar nada:
 
 ```
 77-216-150-207.sslip.io  ->  77.216.150.207
 ```
 
-1. Abrir 443: `ufw allow 443/tcp` (y en el firewall del panel de Contabo).
-2. Cambiar el `server_name` y agregar el bloque TLS con `certbot`:
+Sirve para probar HTTPS desde ya:
 
 ```bash
-apt install -y certbot python3-certbot-nginx
-certbot --nginx -d 77-216-150-207.sslip.io
+sed -i 's/^    server_name .*/    server_name 77-216-150-207.sslip.io;/' \
+  /etc/nginx/sites-available/sarh.conf
+nginx -t && systemctl reload nginx
+certbot --nginx -d 77-216-150-207.sslip.io --redirect --agree-tos --no-eff-email -m admin@dominio.com
 ```
 
-3. Volver a `AUTH_REFRESH_COOKIE_SECURE=true` en `.env` y recrear el backend:
-
-```bash
-cd /opt/sarh
-sed -i 's/^AUTH_REFRESH_COOKIE_SECURE=.*/AUTH_REFRESH_COOKIE_SECURE=true/' .env
-docker compose up -d --force-recreate backend
-```
-
-Con HTTPS también podés quitar `proxy_cookie_path` del nginx (el backend nuevo ya
-emite `Path=/`).
+Cuando llegue el dominio real, repetí 11.3 a 11.5 con el nombre nuevo. Podés
+borrar el certificado temporal con `certbot delete --cert-name 77-216-150-207.sslip.io`.
 
 ---
 
@@ -604,6 +792,11 @@ emite `Path=/`).
 | `database files are incompatible` | Cambió la versión mayor de Postgres con volumen existente | Volver a la versión original o dump/restore |
 | Assets con 200 `text/html` | El SPA fallback tapa los 404 | `location /assets/ { try_files $uri =404; }` en el nginx del contenedor |
 | Deploy de Actions “exitoso” pero el sitio no cambia | El workflow solo publica la imagen, no despliega | Configurar el job `deploy` y sus secrets |
+| El dominio muestra otro sitio o el default de nginx | Hay otro `server` con `default_server` en `sites-enabled` | `nginx -T \| grep default_server`; eliminar `sites-enabled/default` |
+| `certbot` falla con `Timeout during connect` | El DNS no apunta al VPS o el 80 está bloqueado | `dig +short dominio.com`; `ufw allow 80/tcp`; reintentar |
+| `NET::ERR_CERT_AUTHORITY_INVALID` o cert de otro dominio | El certificado se emitió para otro nombre, o el DNS cambió después | `openssl s_client -connect ... \| openssl x509 -noout -subject`; reemitir con `certbot --nginx -d ...` |
+| Redirect loop infinito (`ERR_TOO_MANY_REDIRECTS`) | Cloudflare en modo Flexible, o dos `return 301` en cascada | Modo **Full (strict)**; revisar `nginx -T \| grep -c 'return 301'` |
+| El sitio anda por HTTPS pero la sesión no persiste | Frontend y API en esquemas distintos, o `Secure` con HTTP | Servir todo por HTTPS; `AUTH_REFRESH_COOKIE_SECURE=true` solo con HTTPS; CORS con `https://` |
 
 ---
 
@@ -623,3 +816,12 @@ emite `Path=/`).
 - [ ] `index.html` con `no-store`; assets con `immutable`; asset inexistente `404`.
 - [ ] Backup de Postgres probado (dump + restore en una base de prueba).
 - [ ] Secrets de Actions configurados y un push de prueba dispara el deploy.
+
+Con dominio (sección 11):
+
+- [ ] Registros `A` (o `CNAME` para `www`) resuelven a la IP: `dig +short`.
+- [ ] `server_name` con el dominio y nginx recargado.
+- [ ] Certificado emitido y `openssl s_client` muestra el dominio correcto.
+- [ ] `certbot renew --dry-run` pasa.
+- [ ] `AUTH_REFRESH_COOKIE_SECURE=true` y `CORS_ALLOWED_ORIGINS` con `https://`.
+- [ ] HTTP redirige a HTTPS y la cookie `refreshToken` aparece con `Secure`.
