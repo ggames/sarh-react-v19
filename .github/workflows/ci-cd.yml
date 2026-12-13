@@ -1,14 +1,13 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
-
-name: Node.js CI
+name: CI/CD
 
 on:
   push:
     branches:
+      - main
       - master
   pull_request:
     branches:
+      - main
       - master
 
 jobs:
@@ -16,10 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_API_URL: /api
-    strategy:
-      matrix:
-        node-version:
-          - 22
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -27,22 +22,24 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build project
-        run: npm run build --if-present
-      
+      - name: Typecheck
+        run: npm run typecheck
 
       - name: Run tests
         run: npm test
 
+      - name: Build project
+        run: npm run build
+
   publish:
     needs: build
-    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,5 +60,10 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/mi-frontend:latest
-
+          # Se publican ambos tags para compatibilidad con el servidor actual.
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/sarh-frontend:latest
+            ghcr.io/${{ github.repository_owner }}/mi-frontend:latest
+          build-args: |
+            VITE_API_URL=/api
+            BACKEND_URL=${{ vars.BACKEND_URL || 'https://render-springboot-0adh.onrender.com' }}

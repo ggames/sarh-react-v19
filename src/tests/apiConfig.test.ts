@@ -38,4 +38,12 @@ describe('configuración segura de API', () => {
 
     expect(() => assertSecureApiConfig()).not.toThrow();
   });
+
+  it('acepta una ruta relativa en producción (reverse proxy /api)', () => {
+    vi.stubEnv('PROD', true);
+    vi.stubEnv('VITE_API_URL', '/api');
+
+    expect(getApiBaseUrl()).toBe('/api');
+    expect(() => assertSecureApiConfig()).not.toThrow();
+  });
 });
