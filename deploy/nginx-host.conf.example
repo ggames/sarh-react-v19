@@ -6,6 +6,10 @@ server {
     listen 80;
     server_name 77.216.150.207;  # o tu dominio
 
+    # nginx corta el body en 1m por defecto: las subidas al backend fallarian
+    # con 413 antes de llegar al contenedor.
+    client_max_body_size 25m;
+
     # Frontend: contenedor nginx del repo sarh-react-v19.
     # Si en lugar de un contenedor servís archivos estáticos, cambiá este
     # bloque por: root /var/www/sarh; try_files $uri $uri/ /index.html;
