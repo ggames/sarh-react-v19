@@ -12,6 +12,7 @@ export const assertSecureApiConfig = (): void => {
   // se sirve la aplicación y hereda su esquema, por lo que es segura cuando el
   // frontend se publica detrás de un reverse proxy. No debe romper el arranque.
   const isAbsolute = /^[a-z][a-z0-9+.-]*:\/\//i.test(apiUrl);
+  
   if (!isAbsolute) {
     if (!apiUrl.startsWith("/")) {
       throw new Error(
