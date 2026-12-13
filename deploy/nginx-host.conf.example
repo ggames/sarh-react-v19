@@ -1,0 +1,38 @@
+# /etc/nginx/sites-available/sarh.conf
+# Ejemplo de nginx del host (Contabo) para publicar el frontend y el backend.
+# Ajustar IP/puertos/dominio según la instalación real.
+
+server {
+    listen 80;
+    server_name 77.216.150.207;  # o tu dominio
+
+    # Frontend: contenedor nginx del repo sarh-react-v19.
+    # Si en lugar de un contenedor servís archivos estáticos, cambiá este
+    # bloque por: root /var/www/sarh; try_files $uri $uri/ /index.html;
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Backend Spring Boot.
+    # IMPORTANTE: la barra final en proxy_pass quita el prefijo /api.
+    location /api/ {
+        proxy_pass http://127.0.0.1:8080/;
+        # El backend emite refreshToken con Path=/auth; la API pública es
+        # /api/auth, así que hay que reescribir el Path de la cookie.
+        proxy_cookie_path /auth /api/auth;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /api {
+        return 308 /api/;
+    }
+}

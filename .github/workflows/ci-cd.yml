@@ -67,3 +67,36 @@ jobs:
           build-args: |
             VITE_API_URL=/api
             BACKEND_URL=${{ vars.BACKEND_URL || 'https://render-springboot-0adh.onrender.com' }}
+
+  # Despliegue real en el servidor Contabo. Requiere estos secrets:
+  #   CONTABO_HOST, CONTABO_USER, CONTABO_SSH_KEY, CONTABO_DEPLOY_PATH
+  #   GHCR_USER y GHCR_TOKEN (PAT con read:packages) si las imágenes son privadas.
+  # Si CONTABO_HOST no está definido, el paso se omite y el workflow no falla.
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    env:
+      CONTABO_HOST: ${{ secrets.CONTABO_HOST }}
+    steps:
+      - name: Deploy to Contabo
+        if: ${{ env.CONTABO_HOST != '' }}
+        uses: appleboy/ssh-action@v1
+        env:
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          DEPLOY_PATH: ${{ secrets.CONTABO_DEPLOY_PATH }}
+        with:
+          host: ${{ secrets.CONTABO_HOST }}
+          username: ${{ secrets.CONTABO_USER }}
+          key: ${{ secrets.CONTABO_SSH_KEY }}
+          envs: GHCR_USER,GHCR_TOKEN,DEPLOY_PATH
+          script: |
+            set -e
+            if [ -n "$GHCR_TOKEN" ]; then
+              echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            fi
+            cd "$DEPLOY_PATH"
+            docker compose pull
+            docker compose up -d --remove-orphans
+            docker image prune -f
