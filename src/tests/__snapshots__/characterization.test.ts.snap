@@ -203,6 +203,20 @@ exports[`routeConfig > congela rutas, roles y uso de layout 1`] = `
     "path": "/departamento/create",
   },
   {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/materia/edit/:id",
+  },
+  {
+    "allowedRoles": [
+      "ROLE_USER",
+    ],
+    "layout": true,
+    "path": "/materia/create",
+  },
+  {
     "allowedRoles": undefined,
     "layout": undefined,
     "path": "*",

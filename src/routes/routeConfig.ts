@@ -41,6 +41,9 @@ const OrganizationalUnitFC = lazy(() => import('@/pages/organizational-unit/Orga
 const OrganizationalUnitCreate = () => createElement(OrganizationalUnitFC, { mode: 'create' });
 const OrganizationalUnitEdit = () => createElement(OrganizationalUnitFC, { mode: 'edit' });
 const TableSubOrganizational = lazy(() => import('@/pages/organizational-subunit/TableSubOrganizational').then(m => ({ default: m.TableSubOrganizational })));
+const OrganizationalSubunit = lazy(() => import('@/pages/organizational-subunit/OrganizationalSubunit').then(m => ({ default: m.OrganizationalSubunit })));
+const SubOrganizationalCreate = () => createElement(OrganizationalSubunit, { mode: 'create' });
+const SubOrganizationalEdit = () => createElement(OrganizationalSubunit, { mode: 'edit' });
 
 // Puntos y Transformaciones
 const Point = lazy(() => import('@/pages/point/Point').then(m => ({ default: m.Point })));
@@ -102,6 +105,8 @@ export const routes: AppRoute[] = [
   { path: '/cargo/create', element: PositionCreate, allowedRoles: [Roles.ROLE_USER], layout: true },
   { path: '/departamento/edit/:id', element: OrganizationalUnitEdit, allowedRoles: [Roles.ROLE_USER], layout: true },
   { path: '/departamento/create', element: OrganizationalUnitCreate, allowedRoles: [Roles.ROLE_USER], layout: true },
+  { path: '/materia/edit/:id', element: SubOrganizationalEdit, allowedRoles: [Roles.ROLE_USER], layout: true },
+  { path: '/materia/create', element: SubOrganizationalCreate, allowedRoles: [Roles.ROLE_USER], layout: true },
 
   // Catch‑all NotFound (public – no auth needed)
   { path: '*', element: PageNotFound },
